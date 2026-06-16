@@ -1,0 +1,231 @@
+import json
+import os
+from dataclasses import dataclass
+
+import boto3
+from google import genai
+
+from app.core.config import get_settings
+
+
+@dataclass(frozen=True)
+class AiResult:
+    provider: str
+    text: str
+
+
+class ResumeRewriteProvider:
+    def __init__(self) -> None:
+        self.settings = get_settings()
+
+    async def rewrite_resume(
+        self,
+        *,
+        resume_text: str,
+        job_description: str,
+        candidate_type: str,
+    ) -> AiResult:
+        prompt = self._prompt(resume_text, job_description, candidate_type)
+        try:
+            return AiResult(provider="bedrock:nova-pro", text=self._bedrock(prompt))
+        except Exception:
+            if not self.settings.gemini_api_key:
+                raise
+            return AiResult(provider="gemini:2.5-pro", text=self._gemini(prompt))
+
+    def _bedrock(self, prompt: str) -> str:
+        if self.settings.bedrock_api_key:
+            os.environ.setdefault("AWS_BEARER_TOKEN_BEDROCK", self.settings.bedrock_api_key)
+        client = boto3.client("bedrock-runtime", region_name=self.settings.bedrock_region)
+        response = client.invoke_model(
+            modelId=self.settings.bedrock_model_id,
+            body=json.dumps(
+                {
+                    "messages": [{"role": "user", "content": [{"text": prompt}]}],
+                    "inferenceConfig": {"maxTokens": 2500, "temperature": 0.35},
+                }
+            ),
+        )
+        payload = json.loads(response["body"].read())
+        return payload["output"]["message"]["content"][0]["text"]
+
+    def _gemini(self, prompt: str) -> str:
+        client = genai.Client(api_key=self.settings.gemini_api_key)
+        response = client.models.generate_content(model=self.settings.gemini_model_id, contents=prompt)
+        return response.text or ""
+
+    def _prompt(self, resume_text: str, job_description: str, candidate_type: str) -> str:
+        return f"""
+You are an expert resume writer. Rewrite the resume for the target job while preserving strict factual accuracy.
+Do not invent employers, degrees, dates, certifications, or metrics.
+Candidate type: {candidate_type}
+
+Return TWO parts separated clearly:
+
+1. Rewritten resume text
+The rewritten resume MUST follow this exact, clean plain text format so it can be automatically parsed. Use the exact titles below (no bold markers around section titles):
+
+[Name]
+[Email] | [Phone] | [Location] | [LinkedIn] | [GitHub] | [Portfolio Website]
+
+Professional Summary
+[One clear paragraph describing alignment, competencies and achievements targeting the Job Description]
+
+Skills
+[Skill 1], [Skill 2], [Skill 3], [Skill 4]... (List matching keywords from JD)
+
+Experience
+[Job Position] - [Company Name] | [Duration] | [Location]
+- [Quantifiable impact statement using action verbs, metrics, and JD keywords]
+- [Quantifiable impact statement]
+
+Education
+[Degree] - [Institution] | [Duration] | [Location] | GPA: [GPA]
+
+Projects
+[Project Name] ([Technologies Used]) | [Link]
+- [Detailed bulleted description using JD keywords and results]
+
+2. Short notes explaining major improvements
+- [Note 1]
+- [Note 2]
+
+Resume:
+{resume_text}
+
+Job description:
+{job_description}
+""".strip()
+
+
+class ResumeChatProvider:
+    def __init__(self) -> None:
+        self.settings = get_settings()
+
+    async def chat(
+        self,
+        *,
+        resume_text: str,
+        job_description: str,
+        message: str,
+        history: list[dict],
+    ) -> AiResult:
+        prompt = self._prompt(resume_text, job_description, message, history)
+        try:
+            return AiResult(provider="bedrock:nova-pro", text=self._bedrock(prompt))
+        except Exception:
+            if not self.settings.gemini_api_key:
+                raise
+            return AiResult(provider="gemini:2.5-pro", text=self._gemini(prompt))
+
+    def _bedrock(self, prompt: str) -> str:
+        if self.settings.bedrock_api_key:
+            os.environ.setdefault("AWS_BEARER_TOKEN_BEDROCK", self.settings.bedrock_api_key)
+        client = boto3.client("bedrock-runtime", region_name=self.settings.bedrock_region)
+        response = client.invoke_model(
+            modelId=self.settings.bedrock_model_id,
+            body=json.dumps(
+                {
+                    "messages": [{"role": "user", "content": [{"text": prompt}]}],
+                    "inferenceConfig": {"maxTokens": 1500, "temperature": 0.5},
+                }
+            ),
+        )
+        payload = json.loads(response["body"].read())
+        return payload["output"]["message"]["content"][0]["text"]
+
+    def _gemini(self, prompt: str) -> str:
+        client = genai.Client(api_key=self.settings.gemini_api_key)
+        response = client.models.generate_content(model=self.settings.gemini_model_id, contents=prompt)
+        return response.text or ""
+
+    def _prompt(self, resume_text: str, job_description: str, message: str, history: list[dict]) -> str:
+        history_str = ""
+        # Skip the initial verbose greeting to ensure the model focuses purely on custom inputs
+        for h in history:
+            if h["role"] == "assistant" and "Hi! I am your ResumeIQ Career Advisor" in h["content"]:
+                continue
+            role = "Candidate" if h["role"] == "user" else "Advisor"
+            history_str += f"{role}: {h['content']}\n"
+            
+        return f"""
+You are ResumeIQ AI, an elite ATS optimization career advisor and tech resume expert.
+The candidate has uploaded their resume and target job description, and has a question or doubt.
+
+CRITICAL TONE & RESPONSE RULES:
+1. Keep your response extremely brief, direct, and focused. Limit your answer to 1 to 3 sentences max, or a few short bullet points.
+2. Answer ONLY the specific question asked. Do not write introductory/filler sentences or volunteer extra unrelated tips.
+3. Absolutely no conversational padding or boilerplate closing remarks.
+4. Base the answer specifically on the Candidate's Resume and Target Job Description supplied below.
+
+Candidate's Current Resume:
+{resume_text}
+
+Target Job Description:
+{job_description}
+
+Conversation history:
+{history_str}
+
+Candidate's Question:
+{message}
+
+ResumeIQ AI Advisor (extremely short, direct, 1-3 sentences max):
+""".strip()
+
+
+class ResumeBulletOptimizerProvider:
+    def __init__(self) -> None:
+        self.settings = get_settings()
+
+    async def optimize_bullet(
+        self,
+        *,
+        bullet_text: str,
+        job_description: str = "",
+    ) -> AiResult:
+        prompt = self._prompt(bullet_text, job_description)
+        try:
+            return AiResult(provider="bedrock:nova-pro", text=self._bedrock(prompt))
+        except Exception:
+            if not self.settings.gemini_api_key:
+                raise
+            return AiResult(provider="gemini:2.5-pro", text=self._gemini(prompt))
+
+    def _bedrock(self, prompt: str) -> str:
+        if self.settings.bedrock_api_key:
+            os.environ.setdefault("AWS_BEARER_TOKEN_BEDROCK", self.settings.bedrock_api_key)
+        client = boto3.client("bedrock-runtime", region_name=self.settings.bedrock_region)
+        response = client.invoke_model(
+            modelId=self.settings.bedrock_model_id,
+            body=json.dumps(
+                {
+                    "messages": [{"role": "user", "content": [{"text": prompt}]}],
+                    "inferenceConfig": {"maxTokens": 1000, "temperature": 0.5},
+                }
+            ),
+        )
+        payload = json.loads(response["body"].read())
+        return payload["output"]["message"]["content"][0]["text"]
+
+    def _gemini(self, prompt: str) -> str:
+        client = genai.Client(api_key=self.settings.gemini_api_key)
+        response = client.models.generate_content(model=self.settings.gemini_model_id, contents=prompt)
+        return response.text or ""
+
+    def _prompt(self, bullet_text: str, job_description: str) -> str:
+        jd_context = f"\nTarget Job Description:\n{job_description}\n" if job_description else ""
+        return f"""
+You are an expert resume writer and technical editor. Your job is to optimize a single resume bullet point/achievement statement using the STAR method (Situation, Task, Action, Result).
+Make it highly professional, start with a strong action verb, and inject quantifiable metrics (percentages, numbers, savings, dollar figures) and relevant technical keywords.
+
+Original Bullet:
+"{bullet_text}"
+{jd_context}
+Generate exactly 3 optimized variations of this bullet point. 
+Ensure they are fact-preserving extensions (creating realistic mock metrics that standard ATS formats require if not already present).
+Output the 3 variations as a JSON array of strings. Do not include any other explanation, markdown formatting blocks (like ```json), or boilerplate.
+Example output format:
+["Worked in Python...", "Led a team of...", "Optimized database..."]
+""".strip()
+
