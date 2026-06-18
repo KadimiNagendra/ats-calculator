@@ -222,9 +222,13 @@ class DeterministicAtsScoringEngine:
         return titles
 
     def _interview_probability(self, score: float, matched_count: int, missing_count: int) -> float:
+        # Perfect match yields 100% interview probability
+        if score >= 99.0 and missing_count == 0:
+            return 100.0
+
         skill_signal = min(matched_count * 2.2, 16) - min(missing_count * 2.8, 18)
         probability = (score * 0.78) + skill_signal
-        return round(max(5, min(95, probability)), 2)
+        return round(max(5, min(100, probability)), 2)
 
     def _score_band(self, score: float) -> str:
         if score >= 85:

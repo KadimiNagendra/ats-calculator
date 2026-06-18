@@ -194,27 +194,34 @@ export function parseResumeText(text: string): ParsedResume {
     // Look for contact info in the remaining header lines
     for (let i = 1; i < Math.min(sections.header.length, 6); i++) {
       const line = sections.header[i];
+      const tokens = line.split(/\s*(?:\|| - | • |\t)\s*/);
+      for (const token of tokens) {
+        const cleanedToken = cleanMarkdown(token).trim();
+        if (!cleanedToken) continue;
 
-      const emailMatch = line.match(/[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}/);
-      if (emailMatch && !contact.email) {
-        contact.email = emailMatch[0];
-      }
+        const emailMatch = cleanedToken.match(/[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}/);
+        if (emailMatch && !contact.email) {
+          contact.email = emailMatch[0];
+          continue;
+        }
 
-      const phoneMatch = line.match(/(?:\+?\d{1,3}[-.\s]?)?\(?\d{3}\)?[-.\s]?\d{3}[-.\s]?\d{4}/);
-      if (phoneMatch && !contact.phone) {
-        contact.phone = phoneMatch[0];
-      }
+        const phoneMatch = cleanedToken.match(/(?:\+?\d{1,3}[-.\s]?)?\(?\d{3}\)?[-.\s]?\d{3}[-.\s]?\d{4}/);
+        if (phoneMatch && !contact.phone) {
+          contact.phone = phoneMatch[0];
+          continue;
+        }
 
-      if (line.toLowerCase().includes('github.com')) {
-        const gh = line.match(/github\.com\/[a-zA-Z0-9-_]+/);
-        contact.github = gh ? 'https://' + gh[0] : cleanMarkdown(line);
-      } else if (line.toLowerCase().includes('linkedin.com')) {
-        const li = line.match(/linkedin\.com\/in\/[a-zA-Z0-9-_]+/);
-        contact.linkedin = li ? 'https://' + li[0] : cleanMarkdown(line);
-      } else if (line.toLowerCase().includes('http') || line.toLowerCase().includes('www')) {
-        if (!contact.website) contact.website = cleanMarkdown(line);
-      } else if (line.length < 35 && !emailMatch && !phoneMatch && !line.includes('|')) {
-        contact.location = cleanMarkdown(line);
+        if (cleanedToken.toLowerCase().includes('github.com')) {
+          const gh = cleanedToken.match(/github\.com\/[a-zA-Z0-9-_]+/);
+          contact.github = gh ? 'https://' + gh[0] : cleanedToken;
+        } else if (cleanedToken.toLowerCase().includes('linkedin.com')) {
+          const li = cleanedToken.match(/linkedin\.com\/in\/[a-zA-Z0-9-_]+/);
+          contact.linkedin = li ? 'https://' + li[0] : cleanedToken;
+        } else if (cleanedToken.toLowerCase().includes('http') || cleanedToken.toLowerCase().includes('www')) {
+          if (!contact.website) contact.website = cleanedToken;
+        } else if (cleanedToken.length < 35) {
+          if (!contact.location) contact.location = cleanedToken;
+        }
       }
     }
   }
@@ -1518,7 +1525,7 @@ export function serializeResumeToText(data: ParsedResume): string {
     data.contact.website
   ].filter(Boolean);
   if (contactParts.length > 0) {
-    text += `${contactParts.join(' | ')}\n`;
+    text += `${contactParts.join(' - ')}\n`;
   }
   text += '\n';
 
@@ -1533,7 +1540,7 @@ export function serializeResumeToText(data: ParsedResume): string {
   if (data.experience && data.experience.length > 0) {
     text += `Experience\n`;
     for (const exp of data.experience) {
-      text += `${exp.position} - ${exp.company} | ${exp.duration} | ${exp.location}\n`;
+      text += `${exp.position} - ${exp.company} - ${exp.duration} - ${exp.location}\n`;
       for (const bullet of exp.highlights) {
         text += `- ${bullet}\n`;
       }
@@ -1544,7 +1551,7 @@ export function serializeResumeToText(data: ParsedResume): string {
   if (data.education && data.education.length > 0) {
     text += `Education\n`;
     for (const edu of data.education) {
-      text += `${edu.degree} - ${edu.institution} | ${edu.duration} | ${edu.location} ${edu.gpa ? `| GPA: ${edu.gpa}` : ''}\n`;
+      text += `${edu.degree} - ${edu.institution} - ${edu.duration} - ${edu.location}${edu.gpa ? ` - GPA: ${edu.gpa}` : ''}\n`;
     }
     text += '\n';
   }
@@ -1552,7 +1559,7 @@ export function serializeResumeToText(data: ParsedResume): string {
   if (data.projects && data.projects.length > 0) {
     text += `Projects\n`;
     for (const proj of data.projects) {
-      text += `${proj.name} ${proj.tech ? `(${proj.tech})` : ''} ${proj.link ? `| ${proj.link}` : ''}\n`;
+      text += `${proj.name} ${proj.tech ? `(${proj.tech})` : ''}${proj.link ? ` - ${proj.link}` : ''}\n`;
       text += `${proj.description}\n\n`;
     }
   }

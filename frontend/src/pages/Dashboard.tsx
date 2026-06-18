@@ -38,7 +38,7 @@ import {
 import { useMutation } from '@tanstack/react-query';
 import { useMemo, useState, useEffect, useCallback, useRef } from 'react';
 import type { ReactNode } from 'react';
-import { analyzeResume, extractResume, recommendJobs, rewriteResume } from '../api/resume';
+import { analyzeResume, extractResume, recommendJobs, rewriteResume, getProfile, saveProfile } from '../api/resume';
 import { BreakdownCard } from '../components/BreakdownCard';
 import { ScoreGauge } from '../components/ScoreGauge';
 import { SkillChips } from '../components/SkillChips';
@@ -109,7 +109,38 @@ export function Dashboard() {
     return defaultProfile;
   });
 
-  // Save profile to localStorage whenever it changes
+  // Load profile from DB on mount
+  useEffect(() => {
+    getProfile()
+      .then(res => {
+        if (res && res.profile_data) {
+          const parsed = res.profile_data;
+          const defaultProfile = {
+            name: '',
+            contact: { name: '', email: '', phone: '', linkedin: '', github: '', website: '', location: '' },
+            summary: '',
+            skills: [],
+            experience: [],
+            education: [],
+            projects: []
+          };
+          setProfileData({
+            name: parsed.name ?? '',
+            contact: { ...defaultProfile.contact, ...(parsed.contact || {}) },
+            summary: parsed.summary ?? '',
+            skills: parsed.skills ?? [],
+            experience: parsed.experience ?? [],
+            education: parsed.education ?? [],
+            projects: parsed.projects ?? []
+          });
+        }
+      })
+      .catch(err => {
+        console.error("Failed to load profile from DB:", err);
+      });
+  }, []);
+
+  // Save profile to localStorage whenever it changes as local backup
   useEffect(() => {
     localStorage.setItem('resumeiq_profile_settings', JSON.stringify(profileData));
   }, [profileData]);
@@ -135,8 +166,15 @@ export function Dashboard() {
 
   const handleSaveProfile = () => {
     localStorage.setItem('resumeiq_profile_settings', JSON.stringify(profileData));
-    setShowSavedNotice(true);
-    setTimeout(() => setShowSavedNotice(false), 3000);
+    saveProfile({ profile_data: profileData })
+      .then(() => {
+        setShowSavedNotice(true);
+        setTimeout(() => setShowSavedNotice(false), 3000);
+      })
+      .catch(err => {
+        console.error("Failed to save profile to DB:", err);
+        alert("Failed to save profile settings to database. Please make sure backend services are online.");
+      });
   };
 
   // Helper methods to update dynamic fields inside experience, education, projects

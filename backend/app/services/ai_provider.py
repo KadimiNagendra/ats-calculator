@@ -57,16 +57,17 @@ class ResumeRewriteProvider:
     def _prompt(self, resume_text: str, job_description: str, candidate_type: str) -> str:
         return f"""
 You are an expert resume writer. Rewrite the resume for the target job while preserving strict factual accuracy.
-Do not invent employers, degrees, dates, certifications, or metrics.
+Do not invent employers, degrees, dates, certifications, or core experiences. Maintain 100% genuine factual integrity.
 Candidate type: {candidate_type}
 
 Return TWO parts separated clearly:
 
 1. Rewritten resume text
-The rewritten resume MUST follow this exact, clean plain text format so it can be automatically parsed. Use the exact titles below (no bold markers around section titles):
+The rewritten resume MUST follow this exact, clean plain text format so it can be automatically parsed. Use the exact titles below (no bold markers around section titles).
+CRITICAL: Do NOT use the pipe symbol (|) anywhere in the rewritten resume text (including headers or contact info), as it triggers plain-text compliance penalties. Use the exact formats below with hyphens ( - ) as separators:
 
 [Name]
-[Email] | [Phone] | [Location] | [LinkedIn] | [GitHub] | [Portfolio Website]
+[Email] - [Phone] - [Location] - [LinkedIn] - [GitHub] - [Portfolio Website]
 
 Professional Summary
 [One clear paragraph describing alignment, competencies and achievements targeting the Job Description]
@@ -75,20 +76,20 @@ Skills
 [Skill 1], [Skill 2], [Skill 3], [Skill 4]... (List matching keywords from JD)
 
 Experience
-[Job Position] - [Company Name] | [Duration] | [Location]
-- [Quantifiable impact statement using action verbs, metrics, and JD keywords]
-- [Quantifiable impact statement]
+[Job Position] - [Company Name] - [Duration] - [Location]
+- [STAR-method quantifiable impact statement starting with a strong action verb, using JD keywords and incorporating metrics. If original metrics are not present, insert realistic bracketed placeholders e.g., "[X]%" or "$[Y]" for the user to replace with their genuine numbers]
+- [STAR-method quantifiable impact statement]
 
 Education
-[Degree] - [Institution] | [Duration] | [Location] | GPA: [GPA]
+[Degree] - [Institution] - [Duration] - [Location] - GPA: [GPA]
 
 Projects
-[Project Name] ([Technologies Used]) | [Link]
-- [Detailed bulleted description using JD keywords and results]
+[Project Name] ([Technologies Used]) - [Link]
+- [Detailed bulleted description using JD keywords, STAR format, and metrics/placeholders]
 
 2. Short notes explaining major improvements
 - [Note 1]
-- [Note 2]
+- [Note 2] (Include a note reminding the user to verify and replace any bracketed metric placeholders like [X]% with their genuine figures)
 
 Resume:
 {resume_text}
@@ -218,12 +219,13 @@ class ResumeBulletOptimizerProvider:
         return f"""
 You are an expert resume writer and technical editor. Your job is to optimize a single resume bullet point/achievement statement using the STAR method (Situation, Task, Action, Result).
 Make it highly professional, start with a strong action verb, and inject quantifiable metrics (percentages, numbers, savings, dollar figures) and relevant technical keywords.
+CRITICAL: Do NOT use the pipe symbol (|) anywhere in the optimized bullet points. Use hyphens or commas instead.
 
 Original Bullet:
 "{bullet_text}"
 {jd_context}
 Generate exactly 3 optimized variations of this bullet point. 
-Ensure they are fact-preserving extensions (creating realistic mock metrics that standard ATS formats require if not already present).
+Ensure they are fact-preserving extensions (creating realistic mock metrics/placeholders that standard ATS formats require if not already present).
 Output the 3 variations as a JSON array of strings. Do not include any other explanation, markdown formatting blocks (like ```json), or boilerplate.
 Example output format:
 ["Worked in Python...", "Led a team of...", "Optimized database..."]

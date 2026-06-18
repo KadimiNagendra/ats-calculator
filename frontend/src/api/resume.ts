@@ -46,3 +46,14 @@ export async function optimizeBullet(payload: OptimizeBulletRequest) {
   const response = await api.post<OptimizeBulletResponse>('/resume/optimize-bullet', payload);
   return response.data;
 }
+
+export async function getProfile(userId?: string) {
+  const url = userId ? `/profile?user_id=${userId}` : '/profile';
+  const response = await api.get<{ id: string; user_id: string | null; profile_data: any }>(url);
+  return response.data;
+}
+
+export async function saveProfile(payload: { user_id?: string; profile_data: any }) {
+  const response = await api.post<{ id: string; user_id: string | null; profile_data: any }>('/profile', payload);
+  return response.data;
+}

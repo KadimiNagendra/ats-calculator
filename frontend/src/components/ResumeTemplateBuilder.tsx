@@ -212,12 +212,35 @@ export function ResumeTemplateBuilder({
     setResumeData(prev => {
       return {
         ...prev,
+        contact: {
+          ...prev.contact,
+          name: prev.contact.name.replace(/\|/g, ' '),
+          email: prev.contact.email.replace(/\|/g, ' '),
+          phone: prev.contact.phone.replace(/\|/g, ' '),
+          linkedin: prev.contact.linkedin.replace(/\|/g, ' '),
+          github: prev.contact.github.replace(/\|/g, ' '),
+          website: prev.contact.website.replace(/\|/g, ' '),
+          location: prev.contact.location.replace(/\|/g, ', '),
+        },
         summary: prev.summary.replace(/\t/g, ' ').replace(/\|/g, ', '),
         experience: prev.experience.map(exp => ({
           ...exp,
           company: exp.company.replace(/\|/g, ' - '),
           position: exp.position.replace(/\|/g, ' - '),
           highlights: exp.highlights.map(h => h.replace(/\|/g, ', ').replace(/\t/g, ' '))
+        })),
+        education: prev.education.map(edu => ({
+          ...edu,
+          degree: edu.degree.replace(/\|/g, ' - '),
+          institution: edu.institution.replace(/\|/g, ' - '),
+          location: edu.location.replace(/\|/g, ', '),
+        })),
+        projects: prev.projects.map(proj => ({
+          ...proj,
+          name: proj.name.replace(/\|/g, ' - '),
+          tech: proj.tech ? proj.tech.replace(/\|/g, ', ') : '',
+          description: proj.description.replace(/\|/g, ', ').replace(/\t/g, ' '),
+          link: proj.link ? proj.link.replace(/\|/g, ' ') : '',
         }))
       };
     });
