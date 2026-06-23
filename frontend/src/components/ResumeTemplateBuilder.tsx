@@ -38,7 +38,8 @@ import {
   type TemplateStyle,
   type ExperienceItem,
   type EducationItem,
-  type ProjectItem
+  type ProjectItem,
+  type CertificationItem
 } from '../data/resumeTemplates';
 
 interface ResumeTemplateBuilderProps {
@@ -118,7 +119,8 @@ export function ResumeTemplateBuilder({
     skills: [],
     experience: [],
     education: [],
-    projects: []
+    projects: [],
+    certifications: []
   });
 
   const addSkillToResume = (skill: string) => {
@@ -455,6 +457,32 @@ export function ResumeTemplateBuilder({
     setResumeData(prev => ({
       ...prev,
       projects: prev.projects.filter((_, i) => i !== index)
+    }));
+  };
+
+  // Certification updates
+  const handleCertificationChange = (index: number, field: keyof CertificationItem, value: any) => {
+    setResumeData(prev => {
+      const list = [...(prev.certifications || [])];
+      list[index] = { ...list[index], [field]: value };
+      return { ...prev, certifications: list };
+    });
+  };
+
+  const addCertification = () => {
+    setResumeData(prev => ({
+      ...prev,
+      certifications: [
+        ...(prev.certifications || []),
+        { name: 'New Certification', issuer: 'Issuer Organization', date: 'Year', link: '' }
+      ]
+    }));
+  };
+
+  const removeCertification = (index: number) => {
+    setResumeData(prev => ({
+      ...prev,
+      certifications: (prev.certifications || []).filter((_, i) => i !== index)
     }));
   };
 
@@ -1413,6 +1441,89 @@ export function ResumeTemplateBuilder({
                     }}
                   >
                     Add Project Item
+                  </Button>
+                </Stack>
+              </AccordionDetails>
+            </Accordion>
+
+            {/* Certifications accordion */}
+            <Accordion className="glass-card" sx={{ borderRadius: '16px !important', overflow: 'hidden' }}>
+              <AccordionSummary expandIcon={<ExpandMoreIcon sx={{ color: '#ffffff' }} />}>
+                <Stack direction="row" sx={{ justifyContent: 'space-between', alignItems: 'center', width: '100%', pr: 2 }}>
+                  <Typography sx={{ fontWeight: 850, fontSize: '0.9rem', color: '#818cf8' }}>Certifications & Credentials</Typography>
+                  <Chip
+                    label={`${(resumeData.certifications || []).length} Items`}
+                    size="small"
+                    sx={{ height: 20, fontSize: '0.7rem', backgroundColor: 'rgba(255,255,255,0.05)', color: 'rgba(255,255,255,0.6)' }}
+                  />
+                </Stack>
+              </AccordionSummary>
+              <AccordionDetails sx={{ pt: 0 }}>
+                <Stack spacing={3}>
+                  {(resumeData.certifications || []).map((cert, idx) => (
+                    <Card key={idx} sx={{ backgroundColor: 'rgba(255, 255, 255, 0.01) !important', border: '1px solid rgba(255, 255, 255, 0.03) !important', p: 2, borderRadius: 3 }}>
+                      <Stack spacing={2}>
+                        <Stack direction="row" sx={{ justifyContent: 'space-between', alignItems: 'center' }}>
+                          <Typography variant="caption" sx={{ fontWeight: 800, color: 'rgba(255,255,255,0.4)' }}>
+                            CERTIFICATION ITEM #{idx + 1}
+                          </Typography>
+                          <IconButton size="small" color="error" onClick={() => removeCertification(idx)}>
+                            <DeleteIcon sx={{ fontSize: 18 }} />
+                          </IconButton>
+                        </Stack>
+
+                        <TextField
+                          label="Certification Name"
+                          variant="outlined"
+                          fullWidth
+                          size="small"
+                          value={cert.name || ''}
+                          onChange={(e) => handleCertificationChange(idx, 'name', e.target.value)}
+                        />
+
+                        <Stack direction="row" spacing={2}>
+                          <TextField
+                            label="Issuing Organization"
+                            variant="outlined"
+                            fullWidth
+                            size="small"
+                            value={cert.issuer || ''}
+                            onChange={(e) => handleCertificationChange(idx, 'issuer', e.target.value)}
+                          />
+                          <TextField
+                            label="Date / Year"
+                            variant="outlined"
+                            size="small"
+                            sx={{ width: 140 }}
+                            value={cert.date || ''}
+                            onChange={(e) => handleCertificationChange(idx, 'date', e.target.value)}
+                          />
+                        </Stack>
+
+                        <TextField
+                          label="Verification Link / ID"
+                          variant="outlined"
+                          fullWidth
+                          size="small"
+                          value={cert.link || ''}
+                          onChange={(e) => handleCertificationChange(idx, 'link', e.target.value)}
+                        />
+                      </Stack>
+                    </Card>
+                  ))}
+                  <Button
+                    variant="outlined"
+                    startIcon={<AddIcon />}
+                    onClick={addCertification}
+                    sx={{
+                      borderColor: 'rgba(129, 140, 248, 0.25)',
+                      color: '#a5b4fc',
+                      background: 'rgba(129, 140, 248, 0.02)',
+                      fontWeight: 800,
+                      borderRadius: 3
+                    }}
+                  >
+                    Add Certification
                   </Button>
                 </Stack>
               </AccordionDetails>

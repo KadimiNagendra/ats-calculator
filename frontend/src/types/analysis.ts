@@ -82,3 +82,21 @@ export interface OptimizeBulletResponse {
   provider: string;
   suggestions: string[];
 }
+
+export interface CertificationSuggestionItem {
+  name: string;
+  issuer: string;
+  reason: string;
+  difficulty: string;
+}
+
+export interface CertificationsSuggestRequest {
+  resume_text: string;
+  job_description: string;
+}
+
+export interface CertificationsSuggestResponse {
+  provider: string;
+  suggestions: CertificationSuggestionItem[];
+}
+

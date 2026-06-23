@@ -31,6 +31,13 @@ export interface ProjectItem {
   link?: string;
 }
 
+export interface CertificationItem {
+  name: string;
+  issuer: string;
+  date: string;
+  link?: string;
+}
+
 export interface ParsedResume {
   name: string;
   contact: ContactInfo;
@@ -39,6 +46,7 @@ export interface ParsedResume {
   experience: ExperienceItem[];
   education: EducationItem[];
   projects: ProjectItem[];
+  certifications: CertificationItem[];
 }
 
 export type TemplateStyle = 'google' | 'microsoft' | 'meta' | 'amazon' | 'apple' | 'startup' | 'netflix' | 'stripe' | 'harvard' | 'airbnb' | 'tesla' | 'standard';
@@ -79,7 +87,8 @@ export function parseResumeText(text: string): ParsedResume {
       skills: [],
       experience: [],
       education: [],
-      projects: []
+      projects: [],
+      certifications: []
     };
   }
 
@@ -91,6 +100,7 @@ export function parseResumeText(text: string): ParsedResume {
     experience: [],
     education: [],
     projects: [],
+    certifications: [],
   };
 
   let currentSection = 'header';
@@ -169,6 +179,15 @@ export function parseResumeText(text: string): ParsedResume {
       lower === 'projects:'
     ) {
       currentSection = 'projects';
+      continue;
+    } else if (
+      lower === 'certifications' ||
+      lower === 'certificates' ||
+      lower === 'licenses' ||
+      lower === 'certifications & licenses' ||
+      lower === 'certifications:'
+    ) {
+      currentSection = 'certifications';
       continue;
     }
 
@@ -393,6 +412,60 @@ export function parseResumeText(text: string): ParsedResume {
     }
   }
 
+  // Certifications Parsing
+  const certifications: CertificationItem[] = [];
+  let currentCert: CertificationItem | null = null;
+
+  if (sections.certifications) {
+    for (const line of sections.certifications) {
+      const isBullet = line.startsWith('-') || line.startsWith('*') || line.startsWith('•') || line.startsWith('◦') || line.startsWith('▪');
+
+      if (isBullet) {
+        const bulletText = cleanMarkdown(line.replace(/^[-*•◦▪]\s*/, ''));
+        if (!currentCert) {
+          currentCert = { name: bulletText, issuer: '', date: '' };
+          certifications.push(currentCert);
+        } else {
+          currentCert.name += ' - ' + bulletText;
+        }
+      } else {
+        const parts = line.split(/\s*(?:-|–|—|\|)\s*/).map(p => p.trim());
+        let certName = 'Certification';
+        let issuer = '';
+        let date = '';
+        let link = '';
+
+        const urlMatch = line.match(/https?:\/\/\S+/);
+        if (urlMatch) {
+          link = urlMatch[0];
+        }
+
+        if (parts.length >= 1) certName = parts[0];
+        if (parts.length >= 2) issuer = parts[1];
+        if (parts.length >= 3) date = parts[2];
+        if (parts.length >= 4 && !link) link = parts[3];
+
+        if (link) {
+          certName = certName.replace(link, '').trim();
+          if (issuer) issuer = issuer.replace(link, '').trim();
+          if (date) date = date.replace(link, '').trim();
+        }
+
+        if (date) {
+          date = date.replace(/[()]/g, '').trim();
+        }
+
+        currentCert = {
+          name: cleanMarkdown(certName),
+          issuer: cleanMarkdown(issuer),
+          date: cleanMarkdown(date),
+          link: cleanMarkdown(link),
+        };
+        certifications.push(currentCert);
+      }
+    }
+  }
+
   return {
     name: name || 'Your Name',
     contact,
@@ -406,13 +479,16 @@ export function parseResumeText(text: string): ParsedResume {
     ],
     projects: projects.length > 0 ? projects : [
       { name: 'ATS Calculator', tech: 'React, FastAPI, AWS Bedrock', description: 'Developed an automated pipeline to verify resume match accuracy against target job criteria.' }
+    ],
+    certifications: certifications.length > 0 ? certifications : [
+      { name: 'AWS Certified Cloud Practitioner', issuer: 'Amazon Web Services', date: '2023', link: '' }
     ]
   };
 }
 
 export function renderTemplateHtml(style: TemplateStyle, data: ParsedResume, triggerPrint: boolean = false): string {
   const preset = TEMPLATE_PRESETS.find(p => p.id === style) || TEMPLATE_PRESETS[0];
-  const { name, contact, summary, skills, experience, education, projects } = data;
+  const { name, contact, summary, skills, experience, education, projects, certifications } = data;
 
   // Render contacts line
   const contactItems = [
@@ -500,6 +576,22 @@ export function renderTemplateHtml(style: TemplateStyle, data: ParsedResume, tri
         `).join('')}
       ` : ''}
 
+      ${certifications && certifications.length > 0 ? `
+        <div class="section-title">Certifications</div>
+        ${certifications.map(cert => `
+          <div class="item-container">
+            <div class="exp-header">
+              <span>${cert.name}</span>
+              <span>${cert.date}</span>
+            </div>
+            <div class="exp-subheader">
+              <span>${cert.issuer}</span>
+              <span>${cert.link ? `<a href="${cert.link}" target="_blank" style="font-weight:normal; font-size: 9px; text-decoration:none; color:#111;">Verify</a>` : ''}</span>
+            </div>
+          </div>
+        `).join('')}
+      ` : ''}
+
       <div class="section-title">Skills</div>
       <div class="skills-container">
         <strong>Skills:</strong> ${skills.join(', ')}
@@ -575,6 +667,18 @@ export function renderTemplateHtml(style: TemplateStyle, data: ParsedResume, tri
             <ul class="bullet-list">
               ${proj.description.split('\n').map(d => `<li>${d}</li>`).join('')}
             </ul>
+          </div>
+        `).join('')}
+      ` : ''}
+
+      ${certifications && certifications.length > 0 ? `
+        <div class="section-title">Certifications</div>
+        ${certifications.map(cert => `
+          <div class="item-container">
+            <div class="item-header">
+              <span class="company-name">${cert.name} &mdash; <span class="position-name">${cert.issuer}</span></span>
+              <span class="item-meta">${cert.date} ${cert.link ? `| <a href="${cert.link}" target="_blank">Verify</a>` : ''}</span>
+            </div>
           </div>
         `).join('')}
       ` : ''}
@@ -680,6 +784,22 @@ export function renderTemplateHtml(style: TemplateStyle, data: ParsedResume, tri
         `).join('')}
       ` : ''}
 
+      ${certifications && certifications.length > 0 ? `
+        <div class="section-title">Certifications</div>
+        ${certifications.map(cert => `
+          <div class="item-container">
+            <div class="item-title-row">
+              <span>${cert.name}</span>
+              <span style="font-weight:500; color:#64748b;">${cert.date}</span>
+            </div>
+            <div class="item-subtitle-row">
+              <span>${cert.issuer}</span>
+              <span>${cert.link ? `<a href="${cert.link}" target="_blank" style="color:#008080; font-size:9px; text-decoration:none;">Verify</a>` : ''}</span>
+            </div>
+          </div>
+        `).join('')}
+      ` : ''}
+
       <div class="section-title">Skills & Technologies</div>
       <div class="skills-container">
         <strong>Technical Skills:</strong> ${skills.join(', ')}
@@ -751,6 +871,19 @@ export function renderTemplateHtml(style: TemplateStyle, data: ParsedResume, tri
             <ul class="bullet-list">
               ${proj.description.split('\n').map(d => `<li>${d}</li>`).join('')}
             </ul>
+          </div>
+        `).join('')}
+      ` : ''}
+
+      ${certifications && certifications.length > 0 ? `
+        <div class="section-title">Certifications</div>
+        ${certifications.map(cert => `
+          <div class="item-container">
+            <div class="item-header">
+              <span>${cert.name} &mdash; ${cert.issuer}</span>
+              <span>${cert.date}</span>
+            </div>
+            ${cert.link ? `<div style="font-size: 8.5px; font-style: italic; color:#555; margin-bottom:2px;"><a href="${cert.link}" target="_blank">Verify Certification</a></div>` : ''}
           </div>
         `).join('')}
       ` : ''}
@@ -834,6 +967,21 @@ export function renderTemplateHtml(style: TemplateStyle, data: ParsedResume, tri
         `).join('')}
       ` : ''}
 
+      ${certifications && certifications.length > 0 ? `
+        <div class="section-title">Certifications</div>
+        ${certifications.map(cert => `
+          <div class="item-container">
+            <div class="item-meta-row">
+              <span class="company-text">${cert.name}</span>
+              <span class="date-text">${cert.date}</span>
+            </div>
+            <div style="font-size: 10px; color: #515154; margin-top: 2px;">
+              ${cert.issuer} ${cert.link ? `&bull; <a href="${cert.link}" target="_blank">Verify</a>` : ''}
+            </div>
+          </div>
+        `).join('')}
+      ` : ''}
+
       <div class="section-title">Skills & Capabilities</div>
       <div class="skills-box">
         <strong>Core Skills:</strong> ${skills.join(', ')}
@@ -900,6 +1048,19 @@ export function renderTemplateHtml(style: TemplateStyle, data: ParsedResume, tri
               </div>
             `).join('')}
           </div>
+
+          ${certifications && certifications.length > 0 ? `
+            <div class="sidebar-section">
+              <div class="sidebar-title">Certifications</div>
+              ${certifications.map(cert => `
+                <div style="margin-bottom:8px;">
+                  <div style="font-size: 9.5px; font-weight:700; color:#111;">${cert.name}</div>
+                  <div style="font-size: 8.5px; color:#4b5563;">${cert.issuer}</div>
+                  <div style="font-size: 8px; color:#9ca3af; margin-top:1px;">${cert.date}</div>
+                </div>
+              `).join('')}
+            </div>
+          ` : ''}
         </div>
 
         <div class="right-col">
@@ -1010,6 +1171,22 @@ export function renderTemplateHtml(style: TemplateStyle, data: ParsedResume, tri
         `).join('')}
       ` : ''}
 
+      ${certifications && certifications.length > 0 ? `
+        <div class="section-title">Certifications</div>
+        ${certifications.map(cert => `
+          <div class="item-container">
+            <div class="item-header">
+              <span>${cert.name}</span>
+              <span>${cert.date}</span>
+            </div>
+            <div class="item-sub">
+              <span>${cert.issuer}</span>
+              <span>${cert.link ? `<a href="${cert.link}" target="_blank">Verify</a>` : ''}</span>
+            </div>
+          </div>
+        `).join('')}
+      ` : ''}
+
       <div class="section-title">Skills</div>
       <div class="skills-container">
         <strong>Technical Skills:</strong> ${skills.join(', ')}
@@ -1091,6 +1268,22 @@ export function renderTemplateHtml(style: TemplateStyle, data: ParsedResume, tri
         `).join('')}
       ` : ''}
 
+      ${certifications && certifications.length > 0 ? `
+        <div class="section-title">Certifications</div>
+        ${certifications.map(cert => `
+          <div class="item-container">
+            <div class="item-header">
+              <span>${cert.name}</span>
+              <span>${cert.date}</span>
+            </div>
+            <div class="item-sub">
+              <span>${cert.issuer}</span>
+              <span>${cert.link ? `<a href="${cert.link}" target="_blank">Verify</a>` : ''}</span>
+            </div>
+          </div>
+        `).join('')}
+      ` : ''}
+
       <div class="section-title">Skills & Stack</div>
       <div class="skills-grid">
         ${skills.map(s => `<span class="skill-tag">${s}</span>`).join('')}
@@ -1167,6 +1360,22 @@ export function renderTemplateHtml(style: TemplateStyle, data: ParsedResume, tri
             <ul class="bullet-list">
               ${proj.description.split('\n').map(d => `<li>${d}</li>`).join('')}
             </ul>
+          </div>
+        `).join('')}
+      ` : ''}
+
+      ${certifications && certifications.length > 0 ? `
+        <div class="section-title">Certifications & Licenses</div>
+        ${certifications.map(cert => `
+          <div class="item-container">
+            <div class="item-header">
+              <span>${cert.name}</span>
+              <span>${cert.date}</span>
+            </div>
+            <div class="item-sub">
+              <span>${cert.issuer}</span>
+              <span>${cert.link ? `<a href="${cert.link}" target="_blank">Verify</a>` : ''}</span>
+            </div>
           </div>
         `).join('')}
       ` : ''}
@@ -1253,6 +1462,22 @@ export function renderTemplateHtml(style: TemplateStyle, data: ParsedResume, tri
         `).join('')}
       ` : ''}
 
+      ${certifications && certifications.length > 0 ? `
+        <div class="section-title">Certifications</div>
+        ${certifications.map(cert => `
+          <div class="item-container">
+            <div class="item-header">
+              <span>${cert.name}</span>
+              <span>${cert.date}</span>
+            </div>
+            <div class="item-sub">
+              <span>${cert.issuer}</span>
+              <span>${cert.link ? `<a href="${cert.link}" target="_blank">Verify</a>` : ''}</span>
+            </div>
+          </div>
+        `).join('')}
+      ` : ''}
+
       <div class="section-title">Skills</div>
       <div class="skills-container">
         <strong>Skills & Tools:</strong> ${skills.join(', ')}
@@ -1333,6 +1558,22 @@ export function renderTemplateHtml(style: TemplateStyle, data: ParsedResume, tri
         `).join('')}
       ` : ''}
 
+      ${certifications && certifications.length > 0 ? `
+        <div class="section-title">Certifications</div>
+        ${certifications.map(cert => `
+          <div class="item-container">
+            <div class="item-header">
+              <span>${cert.name}</span>
+              <span>${cert.date}</span>
+            </div>
+            <div class="item-sub">
+              <span>${cert.issuer}</span>
+              <span>${cert.link ? `<a href="${cert.link}" target="_blank">Verify</a>` : ''}</span>
+            </div>
+          </div>
+        `).join('')}
+      ` : ''}
+
       <div class="section-title">Core Competencies</div>
       <div class="skills-container">
         <strong>Technical Skills:</strong> ${skills.join(', ')}
@@ -1409,6 +1650,22 @@ export function renderTemplateHtml(style: TemplateStyle, data: ParsedResume, tri
             <ul class="bullet-list">
               ${proj.description.split('\n').map(d => `<li>${d}</li>`).join('')}
             </ul>
+          </div>
+        `).join('')}
+      ` : ''}
+
+      ${certifications && certifications.length > 0 ? `
+        <div class="section-title">Certifications</div>
+        ${certifications.map(cert => `
+          <div class="item-container">
+            <div class="item-header">
+              <span>${cert.name}</span>
+              <span>${cert.date}</span>
+            </div>
+            <div class="item-sub">
+              <span>${cert.issuer}</span>
+              <span>${cert.link ? `<a href="${cert.link}" target="_blank">Verify</a>` : ''}</span>
+            </div>
           </div>
         `).join('')}
       ` : ''}
@@ -1562,6 +1819,14 @@ export function serializeResumeToText(data: ParsedResume): string {
       text += `${proj.name} ${proj.tech ? `(${proj.tech})` : ''}${proj.link ? ` - ${proj.link}` : ''}\n`;
       text += `${proj.description}\n\n`;
     }
+  }
+
+  if (data.certifications && data.certifications.length > 0) {
+    text += `Certifications\n`;
+    for (const cert of data.certifications) {
+      text += `${cert.name}${cert.issuer ? ` - ${cert.issuer}` : ''}${cert.date ? ` - ${cert.date}` : ''}${cert.link ? ` - ${cert.link}` : ''}\n`;
+    }
+    text += '\n';
   }
 
   return text.trim();

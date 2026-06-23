@@ -72,3 +72,21 @@ class OptimizeBulletResponse(BaseModel):
     provider: str
     suggestions: list[str]
 
+
+class CertificationSuggestionItem(BaseModel):
+    name: str
+    issuer: str
+    reason: str
+    difficulty: str
+
+
+class CertificationsSuggestRequest(BaseModel):
+    resume_text: str = Field(..., min_length=100)
+    job_description: str = Field(..., min_length=50)
+
+
+class CertificationsSuggestResponse(BaseModel):
+    provider: str
+    suggestions: list[CertificationSuggestionItem]
+
+

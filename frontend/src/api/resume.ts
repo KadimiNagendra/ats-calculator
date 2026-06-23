@@ -9,6 +9,8 @@ import type {
   ChatResponse,
   OptimizeBulletRequest,
   OptimizeBulletResponse,
+  CertificationsSuggestRequest,
+  CertificationsSuggestResponse,
 } from '../types/analysis';
 
 export async function analyzeResume(payload: AnalysisRequest) {
@@ -55,5 +57,10 @@ export async function getProfile(userId?: string) {
 
 export async function saveProfile(payload: { user_id?: string; profile_data: any }) {
   const response = await api.post<{ id: string; user_id: string | null; profile_data: any }>('/profile', payload);
+  return response.data;
+}
+
+export async function suggestCertifications(payload: CertificationsSuggestRequest) {
+  const response = await api.post<CertificationsSuggestResponse>('/resume/suggest-certifications', payload);
   return response.data;
 }

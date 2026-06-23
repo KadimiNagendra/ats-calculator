@@ -51,11 +51,11 @@ class DeterministicAtsScoringEngine:
             self._score_skill_match(matched_skills, required_skills),
             self._score_keyword_alignment(resume_text, job_description),
             self._score_experience_fit(resume_text, job_description, candidate_type),
-            self._score_section_completeness(resume_text, candidate_type),
+            self._score_section_completeness(resume_text, job_description, candidate_type),
             self._score_impact_quality(resume_text),
             self._score_ats_format(resume_text),
         ]
-        penalties = self._penalties(resume_text, missing_skills)
+        penalties = self._penalties(resume_text, job_description, missing_skills)
         total = sum(component.score * component.weight for component in components)
         penalty_value = min(len(penalties) * 2.5, 12.5)
         total_score = max(0, min(100, round(total - penalty_value, 2)))
@@ -114,10 +114,20 @@ class DeterministicAtsScoringEngine:
             explanation=f"Resume indicates {resume_years} years against {required_years or 'unspecified'} required years.",
         )
 
-    def _score_section_completeness(self, resume_text: str, candidate_type: CandidateType) -> ScoreComponent:
+    def _score_section_completeness(
+        self,
+        resume_text: str,
+        job_description: str,
+        candidate_type: CandidateType,
+    ) -> ScoreComponent:
         expected = {"summary", "skills", "education", "projects"}
         if candidate_type == "experienced":
             expected.add("experience")
+        
+        jd_lower = job_description.lower()
+        if "certification" in jd_lower or "certified" in jd_lower or "license" in jd_lower or "credential" in jd_lower:
+            expected.add("certifications")
+
         detected = detect_sections(resume_text)
         matched = detected & expected
         missing = expected - detected
@@ -165,7 +175,7 @@ class DeterministicAtsScoringEngine:
             explanation="Checks plain-text readability and common ATS parsing risks.",
         )
 
-    def _penalties(self, resume_text: str, missing_skills: list[str]) -> list[str]:
+    def _penalties(self, resume_text: str, job_description: str, missing_skills: list[str]) -> list[str]:
         penalties: list[str] = []
         if missing_skills:
             penalties.append("Required skills are missing from the resume.")
@@ -175,6 +185,12 @@ class DeterministicAtsScoringEngine:
             penalties.append("Resume lacks quantified achievements.")
         if "references available" in resume_text.lower():
             penalties.append("Outdated filler phrase detected.")
+        
+        # Certifications check
+        jd_lower = job_description.lower()
+        if ("certification" in jd_lower or "certified" in jd_lower or "license" in jd_lower or "credential" in jd_lower) and "certifications" not in detect_sections(resume_text):
+            penalties.append("Job description requests certifications, but none were detected in the resume.")
+
         return penalties
 
     def _suggestions(

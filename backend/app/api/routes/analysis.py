@@ -11,9 +11,11 @@ from app.schemas.analysis import (
     ChatResponse,
     OptimizeBulletRequest,
     OptimizeBulletResponse,
+    CertificationsSuggestRequest,
+    CertificationsSuggestResponse,
 )
 from app.schemas.jobs import JobRecommendationResponse
-from app.services.ai_provider import ResumeRewriteProvider, ResumeChatProvider, ResumeBulletOptimizerProvider
+from app.services.ai_provider import ResumeRewriteProvider, ResumeChatProvider, ResumeBulletOptimizerProvider, ResumeCertificationsSuggesterProvider
 from app.services.analysis_service import AnalysisService
 from app.services.job_service import JobRecommendationService
 from app.services.resume_extraction_service import ResumeExtractionService
@@ -24,6 +26,7 @@ job_service = JobRecommendationService()
 rewrite_provider = ResumeRewriteProvider()
 chat_provider = ResumeChatProvider()
 bullet_optimizer = ResumeBulletOptimizerProvider()
+certifications_suggester = ResumeCertificationsSuggesterProvider()
 extraction_service = ResumeExtractionService()
 
 
@@ -93,6 +96,34 @@ async def optimize_bullet(payload: OptimizeBulletRequest) -> OptimizeBulletRespo
         suggestions = [line.strip().replace("- ", "").replace("* ", "") for line in raw_text.split("\n") if line.strip()]
         suggestions = [s for s in suggestions if s][:3]
     return OptimizeBulletResponse(
+        provider=result.provider,
+        suggestions=suggestions,
+    )
+
+
+@router.post("/suggest-certifications", response_model=CertificationsSuggestResponse)
+async def suggest_certifications(payload: CertificationsSuggestRequest) -> CertificationsSuggestResponse:
+    result = await certifications_suggester.suggest_certifications(
+        resume_text=payload.resume_text,
+        job_description=payload.job_description,
+    )
+    import json
+    raw_text = result.text.strip()
+    if raw_text.startswith("```"):
+        lines = raw_text.split("\n")
+        if lines[0].startswith("```"):
+            lines = lines[1:]
+        if lines[-1].startswith("```"):
+            lines = lines[:-1]
+        raw_text = "\n".join(lines).strip()
+    try:
+        suggestions = json.loads(raw_text)
+        if not isinstance(suggestions, list):
+            suggestions = []
+    except Exception:
+        suggestions = []
+        
+    return CertificationsSuggestResponse(
         provider=result.provider,
         suggestions=suggestions,
     )

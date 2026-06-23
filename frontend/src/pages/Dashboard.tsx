@@ -34,17 +34,18 @@ import {
   DialogTitle,
   DialogContent,
   IconButton,
+  CircularProgress,
 } from '@mui/material';
 import { useMutation } from '@tanstack/react-query';
 import { useMemo, useState, useEffect, useCallback, useRef } from 'react';
 import type { ReactNode } from 'react';
-import { analyzeResume, extractResume, recommendJobs, rewriteResume, getProfile, saveProfile } from '../api/resume';
+import { analyzeResume, extractResume, recommendJobs, rewriteResume, getProfile, saveProfile, suggestCertifications } from '../api/resume';
 import { BreakdownCard } from '../components/BreakdownCard';
 import { ScoreGauge } from '../components/ScoreGauge';
 import { SkillChips } from '../components/SkillChips';
 import { ResumeTemplateBuilder } from '../components/ResumeTemplateBuilder';
 import { ResumeChatbot } from '../components/ResumeChatbot';
-import { TEMPLATE_PRESETS, renderMarkdownToHtml, parseResumeText, renderTemplateHtml, serializeResumeToText, type TemplateStyle, type ParsedResume, type ExperienceItem } from '../data/resumeTemplates';
+import { TEMPLATE_PRESETS, renderMarkdownToHtml, parseResumeText, renderTemplateHtml, serializeResumeToText, type TemplateStyle, type ParsedResume, type ExperienceItem, type CertificationItem } from '../data/resumeTemplates';
 import type { AnalysisRequest, CandidateType } from '../types/analysis';
 
 
@@ -87,7 +88,8 @@ export function Dashboard() {
       skills: [],
       experience: [],
       education: [],
-      projects: []
+      projects: [],
+      certifications: []
     };
     const saved = localStorage.getItem('resumeiq_profile_settings');
     if (saved) {
@@ -100,7 +102,8 @@ export function Dashboard() {
           skills: parsed.skills ?? [],
           experience: parsed.experience ?? [],
           education: parsed.education ?? [],
-          projects: parsed.projects ?? []
+          projects: parsed.projects ?? [],
+          certifications: parsed.certifications ?? []
         };
       } catch (e) {
         console.error(e);
@@ -122,7 +125,8 @@ export function Dashboard() {
             skills: [],
             experience: [],
             education: [],
-            projects: []
+            projects: [],
+            certifications: []
           };
           setProfileData({
             name: parsed.name ?? '',
@@ -131,7 +135,8 @@ export function Dashboard() {
             skills: parsed.skills ?? [],
             experience: parsed.experience ?? [],
             education: parsed.education ?? [],
-            projects: parsed.projects ?? []
+            projects: parsed.projects ?? [],
+            certifications: parsed.certifications ?? []
           });
         }
       })
@@ -237,6 +242,31 @@ export function Dashboard() {
     }));
   };
 
+  const updateCertification = (index: number, key: keyof CertificationItem, value: any) => {
+    setProfileData(prev => {
+      const list = [...(prev.certifications || [])];
+      list[index] = { ...list[index], [key]: value };
+      return { ...prev, certifications: list };
+    });
+  };
+
+  const addCertification = () => {
+    setProfileData(prev => ({
+      ...prev,
+      certifications: [
+        ...(prev.certifications || []),
+        { name: '', issuer: '', date: '', link: '' }
+      ]
+    }));
+  };
+
+  const deleteCertification = (index: number) => {
+    setProfileData(prev => ({
+      ...prev,
+      certifications: (prev.certifications || []).filter((_, i) => i !== index)
+    }));
+  };
+
   const textFieldStyle = {
     '& .MuiOutlinedInput-root': {
       backgroundColor: 'rgba(8, 8, 12, 0.45)',
@@ -308,6 +338,9 @@ export function Dashboard() {
     mutationFn: rewriteResume,
   });
   const jobsMutation = useMutation({ mutationFn: recommendJobs });
+  const certificationsMutation = useMutation({
+    mutationFn: suggestCertifications,
+  });
   const extractionMutation = useMutation({
     mutationFn: extractResume,
     onSuccess: (result) => {
@@ -1563,6 +1596,111 @@ export function Dashboard() {
                     )}
                   </CardContent>
                 </Card>
+
+                {/* Certifications Card */}
+                <Card className="glass-card" style={{ borderRadius: 16 }}>
+                  <CardContent sx={{ p: 4 }}>
+                    <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', mb: 3 }}>
+                      <Typography variant="h6" sx={{ fontWeight: 950, color: '#ffffff' }}>
+                        6. Certifications & Credentials
+                      </Typography>
+                      <Button
+                        size="small"
+                        onClick={addCertification}
+                        sx={{
+                          color: '#a5b4fc',
+                          fontWeight: 800,
+                          textTransform: 'none',
+                          border: '1px solid rgba(129, 140, 248, 0.2)',
+                          backgroundColor: 'rgba(129, 140, 248, 0.05)',
+                          borderRadius: 2,
+                          px: 2,
+                          '&:hover': {
+                            backgroundColor: 'rgba(129, 140, 248, 0.15)',
+                            borderColor: 'rgba(129, 140, 248, 0.4)'
+                          }
+                        }}
+                      >
+                        + Add Certification
+                      </Button>
+                    </Box>
+
+                    {!profileData.certifications || profileData.certifications.length === 0 ? (
+                      <Box sx={{ textAlign: 'center', py: 4, background: 'rgba(255,255,255,0.01)', border: '1px dashed rgba(255,255,255,0.05)', borderRadius: 3 }}>
+                        <Typography variant="body2" sx={{ color: 'rgba(255,255,255,0.35)' }}>
+                          No certifications added yet. Click "+ Add Certification" to highlight your credentials.
+                        </Typography>
+                      </Box>
+                    ) : (
+                      <Stack spacing={3}>
+                        {profileData.certifications.map((cert, index) => (
+                          <Box
+                            key={index}
+                            sx={{
+                              p: 3,
+                              background: 'rgba(8, 8, 12, 0.3)',
+                              border: '1px solid rgba(255, 255, 255, 0.04)',
+                              borderRadius: 3,
+                              position: 'relative'
+                            }}
+                          >
+                            <Box sx={{ display: 'flex', justifyContent: 'space-between', mb: 2.5 }}>
+                              <Typography variant="subtitle2" sx={{ color: '#818cf8', fontWeight: 800 }}>
+                                Certification Entry #{index + 1}
+                              </Typography>
+                              <Button
+                                size="small"
+                                color="error"
+                                onClick={() => deleteCertification(index)}
+                                sx={{ textTransform: 'none', fontWeight: 800, p: 0, minWidth: 0 }}
+                              >
+                                Delete Entry
+                              </Button>
+                            </Box>
+                            <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', sm: '1fr 1fr' }, gap: 3 }}>
+                              <TextField
+                                label="Certification Name"
+                                size="small"
+                                fullWidth
+                                value={cert.name}
+                                onChange={(e) => updateCertification(index, 'name', e.target.value)}
+                                sx={textFieldStyle}
+                                placeholder="AWS Solutions Architect"
+                              />
+                              <TextField
+                                label="Issuing Organization"
+                                size="small"
+                                fullWidth
+                                value={cert.issuer}
+                                onChange={(e) => updateCertification(index, 'issuer', e.target.value)}
+                                sx={textFieldStyle}
+                                placeholder="Amazon Web Services"
+                              />
+                              <TextField
+                                label="Date / Year"
+                                size="small"
+                                fullWidth
+                                value={cert.date}
+                                onChange={(e) => updateCertification(index, 'date', e.target.value)}
+                                sx={textFieldStyle}
+                                placeholder="2023"
+                              />
+                              <TextField
+                                label="Verification Link / ID"
+                                size="small"
+                                fullWidth
+                                value={cert.link || ''}
+                                onChange={(e) => updateCertification(index, 'link', e.target.value)}
+                                sx={textFieldStyle}
+                                placeholder="https://..."
+                              />
+                            </Box>
+                          </Box>
+                        ))}
+                      </Stack>
+                    )}
+                  </CardContent>
+                </Card>
               </Stack>
             ) : (
               /* PARSER VISUALIZER VIEW */
@@ -1647,6 +1785,140 @@ export function Dashboard() {
                         <ResultList title="Optimization Checklist" items={analysis.optimization_suggestions} tone="purple" />
                         <ResultList title="Candidate Insights" items={analysis.candidate_insights} tone="cyan" />
                       </Stack>
+                    </CardContent>
+                  </Card>
+
+                  {/* AI Certification Recommender Card */}
+                  <Card className="glass-card" style={{ borderRadius: 16 }}>
+                    <CardContent sx={{ p: 3.5 }}>
+                      <Stack direction="row" sx={{ justifyContent: 'space-between', alignItems: 'center', mb: 2.5 }}>
+                        <Typography variant="subtitle1" sx={{ fontWeight: 900, color: '#ffffff', display: 'flex', alignItems: 'center', gap: 1.25 }}>
+                          <WorkspacePremiumIcon sx={{ color: '#818cf8', fontSize: 20 }} /> Recommended Certifications
+                        </Typography>
+                        <Button
+                          size="small"
+                          disabled={certificationsMutation.isPending}
+                          onClick={() => {
+                            certificationsMutation.mutate({
+                              resume_text: resumeText,
+                              job_description: jobDescription
+                            });
+                          }}
+                          sx={{
+                            color: '#a5b4fc',
+                            fontSize: '0.75rem',
+                            fontWeight: 800,
+                            textTransform: 'none',
+                            border: '1px solid rgba(129, 140, 248, 0.2)',
+                            backgroundColor: 'rgba(129, 140, 248, 0.05)',
+                            px: 1.5,
+                            borderRadius: 2,
+                            '&:hover': {
+                              backgroundColor: 'rgba(129, 140, 248, 0.15)',
+                              borderColor: 'rgba(129, 140, 248, 0.4)'
+                            }
+                          }}
+                        >
+                          {certificationsMutation.isPending ? 'Scanning...' : certificationsMutation.data ? 'Re-scan' : 'Scan JD'}
+                        </Button>
+                      </Stack>
+
+                      {certificationsMutation.isPending && (
+                        <Box sx={{ py: 3, display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 1.5 }}>
+                          <CircularProgress size={24} sx={{ color: '#818cf8' }} />
+                          <Typography variant="caption" sx={{ color: 'rgba(255, 255, 255, 0.4)', fontWeight: 700 }}>
+                            Analyzing credentials gaps...
+                          </Typography>
+                        </Box>
+                      )}
+
+                      {!certificationsMutation.isPending && !certificationsMutation.data && (
+                        <Typography variant="caption" sx={{ color: 'rgba(255, 255, 255, 0.4)', display: 'block', py: 1 }}>
+                          Click "Scan JD" to identify high-value industry certifications that match the role description.
+                        </Typography>
+                      )}
+
+                      {!certificationsMutation.isPending && certificationsMutation.data && (
+                        <Stack spacing={2}>
+                          {certificationsMutation.data.suggestions.length === 0 ? (
+                            <Typography variant="caption" sx={{ color: '#34d399', fontWeight: 700 }}>
+                              ✓ No additional certifications recommended for this resume match.
+                            </Typography>
+                          ) : (
+                            certificationsMutation.data.suggestions.map((cert, index) => (
+                              <Box
+                                key={index}
+                                className="interactive-card"
+                                sx={{
+                                  p: 2,
+                                  border: '1px solid rgba(255, 255, 255, 0.04)',
+                                  borderRadius: 2.5,
+                                  background: 'rgba(255, 255, 255, 0.01)',
+                                }}
+                              >
+                                <Stack direction="row" sx={{ justifyContent: 'space-between', alignItems: 'flex-start', gap: 1.5, mb: 1 }}>
+                                  <Box>
+                                    <Typography sx={{ fontWeight: 900, color: '#ffffff', fontSize: '0.8rem' }}>
+                                      {cert.name}
+                                    </Typography>
+                                    <Typography sx={{ color: 'rgba(255, 255, 255, 0.4)', fontSize: '0.75rem', mt: 0.25 }}>
+                                      {cert.issuer}
+                                    </Typography>
+                                  </Box>
+                                  <Chip
+                                    label={cert.difficulty}
+                                    size="small"
+                                    sx={{
+                                      backgroundColor: cert.difficulty.toLowerCase() === 'beginner' 
+                                        ? 'rgba(52, 211, 153, 0.08)' 
+                                        : cert.difficulty.toLowerCase() === 'intermediate' 
+                                          ? 'rgba(251, 191, 36, 0.08)' 
+                                          : 'rgba(248, 113, 113, 0.08)',
+                                      color: cert.difficulty.toLowerCase() === 'beginner' 
+                                        ? '#34d399' 
+                                        : cert.difficulty.toLowerCase() === 'intermediate' 
+                                          ? '#fbbf24' 
+                                          : '#f87171',
+                                      fontWeight: 800,
+                                      fontSize: '0.6rem',
+                                      height: 18
+                                    }}
+                                  />
+                                </Stack>
+                                <Typography variant="caption" sx={{ color: 'rgba(255, 255, 255, 0.55)', display: 'block', mb: 1.5, lineHeight: 1.4 }}>
+                                  {cert.reason}
+                                </Typography>
+                                <Button
+                                  variant="outlined"
+                                  size="small"
+                                  onClick={() => {
+                                    setProfileData(prev => ({
+                                      ...prev,
+                                      certifications: [
+                                        ...(prev.certifications || []),
+                                        { name: cert.name, issuer: cert.issuer, date: new Date().getFullYear().toString(), link: '' }
+                                      ]
+                                    }));
+                                    alert(`Added "${cert.name}" placeholder to your Master Profile. Make sure to click "Save Profile Settings".`);
+                                  }}
+                                  sx={{
+                                    fontSize: '0.65rem',
+                                    py: 0.25,
+                                    height: 24,
+                                    textTransform: 'none',
+                                    borderColor: 'rgba(129, 140, 248, 0.3)',
+                                    color: '#a5b4fc',
+                                    background: 'rgba(129, 140, 248, 0.02)',
+                                    fontWeight: 700
+                                  }}
+                                >
+                                  + Add to Profile
+                                </Button>
+                              </Box>
+                            ))
+                          )}
+                        </Stack>
+                      )}
                     </CardContent>
                   </Card>
 

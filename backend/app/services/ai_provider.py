@@ -87,6 +87,9 @@ Projects
 [Project Name] ([Technologies Used]) - [Link]
 - [Detailed bulleted description using JD keywords, STAR format, and metrics/placeholders]
 
+Certifications
+[Certification Name] - [Issuing Organization] - [Date] - [Link/ID]
+
 2. Short notes explaining major improvements
 - [Note 1]
 - [Note 2] (Include a note reminding the user to verify and replace any bracketed metric placeholders like [X]% with their genuine figures)
@@ -231,3 +234,66 @@ Example output format:
 ["Worked in Python...", "Led a team of...", "Optimized database..."]
 """.strip()
 
+
+class ResumeCertificationsSuggesterProvider:
+    def __init__(self) -> None:
+        self.settings = get_settings()
+
+    async def suggest_certifications(
+        self,
+        *,
+        resume_text: str,
+        job_description: str,
+    ) -> AiResult:
+        prompt = self._prompt(resume_text, job_description)
+        try:
+            return AiResult(provider="bedrock:nova-pro", text=self._bedrock(prompt))
+        except Exception:
+            if not self.settings.gemini_api_key:
+                raise
+            return AiResult(provider="gemini:2.5-pro", text=self._gemini(prompt))
+
+    def _bedrock(self, prompt: str) -> str:
+        if self.settings.bedrock_api_key:
+            os.environ.setdefault("AWS_BEARER_TOKEN_BEDROCK", self.settings.bedrock_api_key)
+        client = boto3.client("bedrock-runtime", region_name=self.settings.bedrock_region)
+        response = client.invoke_model(
+            modelId=self.settings.bedrock_model_id,
+            body=json.dumps(
+                {
+                    "messages": [{"role": "user", "content": [{"text": prompt}]}],
+                    "inferenceConfig": {"maxTokens": 1500, "temperature": 0.3},
+                }
+            ),
+        )
+        payload = json.loads(response["body"].read())
+        return payload["output"]["message"]["content"][0]["text"]
+
+    def _gemini(self, prompt: str) -> str:
+        client = genai.Client(api_key=self.settings.gemini_api_key)
+        response = client.models.generate_content(model=self.settings.gemini_model_id, contents=prompt)
+        return response.text or ""
+
+    def _prompt(self, resume_text: str, job_description: str) -> str:
+        return f"""
+You are an expert ATS optimization advisor and career coach.
+Analyze the candidate's resume and the target job description to recommend 3 to 5 high-value, industry-standard professional certifications (certificates, licenses, or credentials) that are highly relevant to the job requirements but missing from the resume.
+
+Candidate's Resume:
+{resume_text}
+
+Target Job Description:
+{job_description}
+
+Output your recommendations as a valid JSON array of objects. Do not include any other explanation, markdown formatting blocks (like ```json), or boilerplate.
+Each object in the array must have the following keys exactly:
+- "name": The exact name of the certification (e.g., "AWS Certified Solutions Architect - Associate", "Certified Kubernetes Administrator (CKA)").
+- "issuer": The organization issuing it (e.g., "Amazon Web Services", "Cloud Native Computing Foundation").
+- "reason": A brief explanation of why this certification is critical for this job and what gap it bridges.
+- "difficulty": The difficulty level ("Beginner", "Intermediate", or "Advanced").
+
+Example format:
+[
+  {{"name": "AWS Certified Solutions Architect", "issuer": "Amazon Web Services", "reason": "The JD requires AWS expertise...", "difficulty": "Intermediate"}}
+]
+""".strip()
