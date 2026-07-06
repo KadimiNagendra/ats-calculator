@@ -60,11 +60,21 @@ You are an expert resume writer. Rewrite the resume for the target job while pre
 Do not invent employers, degrees, dates, certifications, or core experiences. Maintain 100% genuine factual integrity.
 Candidate type: {candidate_type}
 
+CRITICAL RULES FOR 100% ATS SCORE ALIGNMENT:
+1. Include all matching skills/keywords from the job description in the Skills section.
+2. The rewritten resume text MUST be at least 1,200 characters and 250 words long to satisfy completeness. Expand paragraphs/descriptions if needed.
+3. Ensure every single experience and project bullet point contains quantified metrics (e.g. percentages, savings, performance boosts, scale numbers). Use realistic bracketed placeholders like "[X]%" or "$[Y]" if the original text lacks numbers.
+4. If the job description requires a specific number of years of experience, explicitly state that the candidate has this experience in the Professional Summary (e.g. "X+ years of professional experience").
+5. Do NOT use pipe symbols (|) or tab characters anywhere in the resume text. Use hyphens ( - ) or commas as separators.
+6. Do NOT use outdated phrases like "references available upon request" or "references upon request".
+7. Do NOT include words like "image", "graphic", "photo", or "table".
+8. If the job description requests professional certifications, licenses, or credentials, ensure a "Certifications" section is included listing relevant credentials.
+
 Return TWO parts separated clearly:
 
 1. Rewritten resume text
 The rewritten resume MUST follow this exact, clean plain text format so it can be automatically parsed. Use the exact titles below (no bold markers around section titles).
-CRITICAL: Do NOT use the pipe symbol (|) anywhere in the rewritten resume text (including headers or contact info), as it triggers plain-text compliance penalties. Use the exact formats below with hyphens ( - ) as separators:
+Use hyphens ( - ) as separators in headers and details.
 
 [Name]
 [Email] - [Phone] - [Location] - [LinkedIn] - [GitHub] - [Portfolio Website]
@@ -77,7 +87,7 @@ Skills
 
 Experience
 [Job Position] - [Company Name] - [Duration] - [Location]
-- [STAR-method quantifiable impact statement starting with a strong action verb, using JD keywords and incorporating metrics. If original metrics are not present, insert realistic bracketed placeholders e.g., "[X]%" or "$[Y]" for the user to replace with their genuine numbers]
+- [STAR-method quantifiable impact statement starting with a strong action verb, using JD keywords and incorporating metrics/placeholders]
 - [STAR-method quantifiable impact statement]
 
 Education

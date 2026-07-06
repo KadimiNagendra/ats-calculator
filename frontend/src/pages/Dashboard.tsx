@@ -13,7 +13,6 @@ import TerminalIcon from '@mui/icons-material/Terminal';
 import HistoryIcon from '@mui/icons-material/History';
 import DashboardIcon from '@mui/icons-material/Dashboard';
 import InfoIcon from '@mui/icons-material/Info';
-import SettingsIcon from '@mui/icons-material/Settings';
 import AlertIcon from '@mui/icons-material/WarningAmber';
 import {
   Alert,
@@ -44,7 +43,6 @@ import { BreakdownCard } from '../components/BreakdownCard';
 import { ScoreGauge } from '../components/ScoreGauge';
 import { SkillChips } from '../components/SkillChips';
 import { ResumeTemplateBuilder } from '../components/ResumeTemplateBuilder';
-import { ResumeChatbot } from '../components/ResumeChatbot';
 import { TEMPLATE_PRESETS, renderMarkdownToHtml, parseResumeText, renderTemplateHtml, serializeResumeToText, type TemplateStyle, type ParsedResume, type ExperienceItem, type CertificationItem } from '../data/resumeTemplates';
 import type { AnalysisRequest, CandidateType } from '../types/analysis';
 
@@ -62,7 +60,7 @@ interface HistoryItem {
 }
 
 export function Dashboard() {
-  const [activeNav, setActiveNav] = useState<'editor' | 'history' | 'settings' | 'parser_visualizer'>('editor');
+  const [activeNav, setActiveNav] = useState<'editor' | 'history' | 'parser_visualizer'>('editor');
   const [workspaceTab, setWorkspaceTab] = useState<'match' | 'rewrite' | 'templates'>('match');
   const [resumeText, setResumeText] = useState(sampleResume);
   const [jobDescription, setJobDescription] = useState(sampleJob);
@@ -170,9 +168,15 @@ export function Dashboard() {
   };
 
   const handleSaveProfile = () => {
-    localStorage.setItem('resumeiq_profile_settings', JSON.stringify(profileData));
-    saveProfile({ profile_data: profileData })
+    const sanitizedProfile = {
+      ...profileData,
+      name: '',
+      contact: { name: '', email: '', phone: '', linkedin: '', github: '', website: '', location: '' }
+    };
+    localStorage.setItem('resumeiq_profile_settings', JSON.stringify(sanitizedProfile));
+    saveProfile({ profile_data: sanitizedProfile })
       .then(() => {
+        setProfileData(sanitizedProfile);
         setShowSavedNotice(true);
         setTimeout(() => setShowSavedNotice(false), 3000);
       })
@@ -377,16 +381,16 @@ export function Dashboard() {
 
   const handleAutoTailoring = (templateId: TemplateStyle, jdText: string) => {
     setIsGeneratingFromProfile(true);
-    const profileText = serializeResumeToText(profileData);
-    if (!profileText || profileText.trim().length < 50) {
-      alert("Your master profile settings seem to be empty or too short. Please fill in your profile in Settings first!");
+    const activeResume = ensureResumeText();
+    if (!activeResume || activeResume === sampleResume || activeResume.trim().length < 50) {
+      alert("Please enter or upload a valid resume first (minimum 50 characters).");
       setIsGeneratingFromProfile(false);
       setGenerationJd(null);
       return;
     }
 
     rewriteMutation.mutate({
-      resume_text: profileText,
+      resume_text: activeResume,
       job_description: jdText,
       candidate_type: candidateType,
     }, {
@@ -537,21 +541,13 @@ export function Dashboard() {
           >
             <TerminalIcon />
           </Box>
-          <Box
-            sx={{ mt: 'auto' }}
-            className={`sidebar-icon ${activeNav === 'settings' ? 'active' : ''}`}
-            onClick={() => setActiveNav('settings')}
-            title="Settings"
-          >
-            <SettingsIcon />
-          </Box>
         </Box>
 
         {/* Dashboard Grid Split */}
-        <Box className={`dashboard-layout ${workspaceTab === 'templates' || activeNav === 'settings' || activeNav === 'parser_visualizer' ? 'templates-only-layout' : ''}`}>
+        <Box className={`dashboard-layout ${workspaceTab === 'templates' || activeNav === 'parser_visualizer' ? 'templates-only-layout' : ''}`}>
 
           {/* LEFT PANEL: Workspace */}
-          <Box className={`workspace-panel ${workspaceTab === 'templates' || activeNav === 'settings' || activeNav === 'parser_visualizer' ? 'full-width-workspace' : ''}`}>
+          <Box className={`workspace-panel ${workspaceTab === 'templates' || activeNav === 'parser_visualizer' ? 'full-width-workspace' : ''}`}>
             {activeNav === 'editor' ? (
               <Stack spacing={3}>
 
@@ -975,6 +971,7 @@ export function Dashboard() {
                 {workspaceTab === 'templates' && (
                   <ResumeTemplateBuilder
                     resumeText={rewriteMutation.data?.rewritten_resume || resumeText}
+                    jobDescription={jobDescription}
                     missingSkills={analysis?.missing_skills}
                     defaultTemplate={chosenTemplate}
                     analysis={analysis}
@@ -1065,643 +1062,6 @@ export function Dashboard() {
                   </Box>
                 )}
               </Stack>
-            ) : activeNav === 'settings' ? (
-              /* SETTINGS VIEW */
-              <Stack spacing={4} sx={{ pb: 6 }}>
-                {/* Settings Header */}
-                <Box sx={{ display: 'flex', flexDirection: { xs: 'column', md: 'row' }, justifyContent: 'space-between', alignItems: { xs: 'flex-start', md: 'center' }, gap: 2 }}>
-                  <Box>
-                    <Typography variant="h4" sx={{ fontWeight: 950, color: '#ffffff', letterSpacing: '-0.03em' }}>
-                      Master Profile Settings
-                    </Typography>
-                    <Typography sx={{ color: 'rgba(255,255,255,0.45)', mt: 0.5, fontSize: '0.9rem' }}>
-                      Manage your master professional profile. This serves as the background context when performing automatic ATS matches.
-                    </Typography>
-                  </Box>
-                  <Stack direction="row" spacing={2}>
-                    <Button
-                      variant="contained"
-                      size="small"
-                      onClick={handleSaveProfile}
-                      sx={{
-                        background: 'linear-gradient(135deg, #818cf8, #f472b6)',
-                        boxShadow: '0 4px 15px rgba(129, 140, 248, 0.25)',
-                        fontWeight: 800,
-                        textTransform: 'none',
-                        px: 3,
-                        py: 1,
-                        borderRadius: 2.5,
-                      }}
-                    >
-                      Save Profile Settings
-                    </Button>
-                  </Stack>
-                </Box>
-
-                {showSavedNotice && (
-                  <Alert
-                    severity="success"
-                    sx={{
-                      backgroundColor: 'rgba(52, 211, 153, 0.08) !important',
-                      border: '1px solid rgba(52, 211, 153, 0.2) !important',
-                      color: '#34d399',
-                      borderRadius: 3,
-                    }}
-                  >
-                    Master profile settings saved successfully!
-                  </Alert>
-                )}
-
-                {/* Contact Card */}
-                <Card className="glass-card" style={{ borderRadius: 16 }}>
-                  <CardContent sx={{ p: 4 }}>
-                    <Typography variant="h6" sx={{ fontWeight: 900, color: '#ffffff', mb: 3 }}>
-                      1. Contact & Identity
-                    </Typography>
-                    <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', sm: '1fr 1fr' }, gap: 3.5 }}>
-                      <TextField
-                        label="Full Name"
-                        size="small"
-                        fullWidth
-                        value={profileData.name}
-                        onChange={(e) => {
-                          const val = e.target.value;
-                          setProfileData(prev => ({ ...prev, name: val, contact: { ...prev.contact, name: val } }));
-                        }}
-                        sx={textFieldStyle}
-                        placeholder="John Doe"
-                      />
-                      <TextField
-                        label="Email Address"
-                        size="small"
-                        fullWidth
-                        value={profileData.contact.email}
-                        onChange={(e) => setProfileData(prev => ({ ...prev, contact: { ...prev.contact, email: e.target.value } }))}
-                        sx={textFieldStyle}
-                        placeholder="john.doe@example.com"
-                      />
-                      <TextField
-                        label="Phone Number"
-                        size="small"
-                        fullWidth
-                        value={profileData.contact.phone}
-                        onChange={(e) => setProfileData(prev => ({ ...prev, contact: { ...prev.contact, phone: e.target.value } }))}
-                        sx={textFieldStyle}
-                        placeholder="+1 (555) 019-2834"
-                      />
-                      <TextField
-                        label="Location"
-                        size="small"
-                        fullWidth
-                        value={profileData.contact.location}
-                        onChange={(e) => setProfileData(prev => ({ ...prev, contact: { ...prev.contact, location: e.target.value } }))}
-                        sx={textFieldStyle}
-                        placeholder="San Francisco, CA"
-                      />
-                      <TextField
-                        label="LinkedIn URL"
-                        size="small"
-                        fullWidth
-                        value={profileData.contact.linkedin}
-                        onChange={(e) => setProfileData(prev => ({ ...prev, contact: { ...prev.contact, linkedin: e.target.value } }))}
-                        sx={textFieldStyle}
-                        placeholder="https://linkedin.com/in/johndoe"
-                      />
-                      <TextField
-                        label="GitHub URL"
-                        size="small"
-                        fullWidth
-                        value={profileData.contact.github}
-                        onChange={(e) => setProfileData(prev => ({ ...prev, contact: { ...prev.contact, github: e.target.value } }))}
-                        sx={textFieldStyle}
-                        placeholder="https://github.com/johndoe"
-                      />
-                      <TextField
-                        label="Portfolio Website"
-                        size="small"
-                        fullWidth
-                        value={profileData.contact.website}
-                        onChange={(e) => setProfileData(prev => ({ ...prev, contact: { ...prev.contact, website: e.target.value } }))}
-                        sx={textFieldStyle}
-                        placeholder="https://johndoe.dev"
-                      />
-                    </Box>
-                  </CardContent>
-                </Card>
-
-                {/* Summary & Skills Card */}
-                <Card className="glass-card" style={{ borderRadius: 16 }}>
-                  <CardContent sx={{ p: 4 }}>
-                    <Typography variant="h6" sx={{ fontWeight: 900, color: '#ffffff', mb: 3 }}>
-                      2. Professional Summary & Technical Skills
-                    </Typography>
-                    <Stack spacing={3.5}>
-                      <TextField
-                        label="Professional Summary"
-                        multiline
-                        rows={4}
-                        fullWidth
-                        value={profileData.summary}
-                        onChange={(e) => setProfileData(prev => ({ ...prev, summary: e.target.value }))}
-                        sx={textFieldStyle}
-                        placeholder="Highly motivated software engineer with 5+ years of experience building scalable web applications..."
-                      />
-                      <TextField
-                        label="Technical Skills (Comma separated)"
-                        multiline
-                        rows={2}
-                        fullWidth
-                        value={skillsInput}
-                        onChange={(e) => {
-                          setSkillsInput(e.target.value);
-                          const list = e.target.value.split(',').map(s => s.trim()).filter(Boolean);
-                          setProfileData(prev => ({ ...prev, skills: list }));
-                        }}
-                        sx={textFieldStyle}
-                        placeholder="React, TypeScript, Node.js, Python, PostgreSQL, AWS, Docker"
-                        helperText="Provide technical skills and core competencies separated by commas."
-                      />
-                    </Stack>
-                  </CardContent>
-                </Card>
-
-                {/* Work Experience */}
-                <Card className="glass-card" style={{ borderRadius: 16 }}>
-                  <CardContent sx={{ p: 4 }}>
-                    <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', mb: 3 }}>
-                      <Typography variant="h6" sx={{ fontWeight: 900, color: '#ffffff' }}>
-                        3. Work Experience
-                      </Typography>
-                      <Button
-                        size="small"
-                        onClick={addExperience}
-                        sx={{
-                          color: '#a5b4fc',
-                          fontWeight: 800,
-                          textTransform: 'none',
-                          border: '1px solid rgba(129, 140, 248, 0.2)',
-                          backgroundColor: 'rgba(129, 140, 248, 0.05)',
-                          borderRadius: 2,
-                          px: 2,
-                          '&:hover': {
-                            backgroundColor: 'rgba(129, 140, 248, 0.15)',
-                            borderColor: 'rgba(129, 140, 248, 0.4)'
-                          }
-                        }}
-                      >
-                        + Add Experience
-                      </Button>
-                    </Box>
-
-                    {profileData.experience.length === 0 ? (
-                      <Box sx={{ textAlign: 'center', py: 4, background: 'rgba(255,255,255,0.01)', border: '1px dashed rgba(255,255,255,0.05)', borderRadius: 3 }}>
-                        <Typography variant="body2" sx={{ color: 'rgba(255,255,255,0.35)' }}>
-                          No work experiences added yet. Click "+ Add Experience" to build your timeline.
-                        </Typography>
-                      </Box>
-                    ) : (
-                      <Stack spacing={3}>
-                        {profileData.experience.map((exp, index) => (
-                          <Box
-                            key={index}
-                            sx={{
-                              p: 3,
-                              background: 'rgba(8, 8, 12, 0.3)',
-                              border: '1px solid rgba(255, 255, 255, 0.04)',
-                              borderRadius: 3,
-                              position: 'relative'
-                            }}
-                          >
-                            <Box sx={{ display: 'flex', justifyContent: 'space-between', mb: 2.5 }}>
-                              <Typography variant="subtitle2" sx={{ color: '#818cf8', fontWeight: 800 }}>
-                                Experience Entry #{index + 1}
-                              </Typography>
-                              <Button
-                                size="small"
-                                color="error"
-                                onClick={() => deleteExperience(index)}
-                                sx={{ textTransform: 'none', fontWeight: 800, p: 0, minWidth: 0 }}
-                              >
-                                Delete Entry
-                              </Button>
-                            </Box>
-                            <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', sm: '1fr 1fr' }, gap: 3, mb: 3 }}>
-                              <TextField
-                                label="Position Title"
-                                size="small"
-                                fullWidth
-                                value={exp.position}
-                                onChange={(e) => updateExperience(index, 'position', e.target.value)}
-                                sx={textFieldStyle}
-                                placeholder="Senior Software Engineer"
-                              />
-                              <TextField
-                                label="Company Name"
-                                size="small"
-                                fullWidth
-                                value={exp.company}
-                                onChange={(e) => updateExperience(index, 'company', e.target.value)}
-                                sx={textFieldStyle}
-                                placeholder="Google"
-                              />
-                              <TextField
-                                label="Location"
-                                size="small"
-                                fullWidth
-                                value={exp.location}
-                                onChange={(e) => updateExperience(index, 'location', e.target.value)}
-                                sx={textFieldStyle}
-                                placeholder="Mountain View, CA"
-                              />
-                              <TextField
-                                label="Duration"
-                                size="small"
-                                fullWidth
-                                value={exp.duration}
-                                onChange={(e) => updateExperience(index, 'duration', e.target.value)}
-                                sx={textFieldStyle}
-                                placeholder="Jan 2021 - Present"
-                              />
-                            </Box>
-                            <TextField
-                              label="Description / Achievements (One highlight per line)"
-                              multiline
-                              rows={4}
-                              fullWidth
-                              value={exp.highlights.join('\n')}
-                              onChange={(e) => updateExperience(index, 'highlights', e.target.value.split('\n'))}
-                              sx={textFieldStyle}
-                              placeholder="Led a team of 4 engineers to rebuild the analytics dashboard using React and GraphQL.&#10;Optimized queries to reduce query latency by 45%.&#10;Collaborated with product designers to improve user retention by 12%."
-                              helperText="Press Enter to add multiple accomplishments. Each line represents a separate bullet point in your resume layout."
-                            />
-                          </Box>
-                        ))}
-                      </Stack>
-                    )}
-                  </CardContent>
-                </Card>
-
-                {/* Education Card */}
-                <Card className="glass-card" style={{ borderRadius: 16 }}>
-                  <CardContent sx={{ p: 4 }}>
-                    <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', mb: 3 }}>
-                      <Typography variant="h6" sx={{ fontWeight: 900, color: '#ffffff' }}>
-                        4. Education History
-                      </Typography>
-                      <Button
-                        size="small"
-                        onClick={addEducation}
-                        sx={{
-                          color: '#a5b4fc',
-                          fontWeight: 800,
-                          textTransform: 'none',
-                          border: '1px solid rgba(129, 140, 248, 0.2)',
-                          backgroundColor: 'rgba(129, 140, 248, 0.05)',
-                          borderRadius: 2,
-                          px: 2,
-                          '&:hover': {
-                            backgroundColor: 'rgba(129, 140, 248, 0.15)',
-                            borderColor: 'rgba(129, 140, 248, 0.4)'
-                          }
-                        }}
-                      >
-                        + Add Education
-                      </Button>
-                    </Box>
-
-                    {profileData.education.length === 0 ? (
-                      <Box sx={{ textAlign: 'center', py: 4, background: 'rgba(255,255,255,0.01)', border: '1px dashed rgba(255,255,255,0.05)', borderRadius: 3 }}>
-                        <Typography variant="body2" sx={{ color: 'rgba(255,255,255,0.35)' }}>
-                          No education history entries added yet. Click "+ Add Education" to add them.
-                        </Typography>
-                      </Box>
-                    ) : (
-                      <Stack spacing={3}>
-                        {profileData.education.map((edu, index) => (
-                          <Box
-                            key={index}
-                            sx={{
-                              p: 3,
-                              background: 'rgba(8, 8, 12, 0.3)',
-                              border: '1px solid rgba(255, 255, 255, 0.04)',
-                              borderRadius: 3,
-                              position: 'relative'
-                            }}
-                          >
-                            <Box sx={{ display: 'flex', justifyContent: 'space-between', mb: 2.5 }}>
-                              <Typography variant="subtitle2" sx={{ color: '#818cf8', fontWeight: 800 }}>
-                                Education Entry #{index + 1}
-                              </Typography>
-                              <Button
-                                size="small"
-                                color="error"
-                                onClick={() => deleteEducation(index)}
-                                sx={{ textTransform: 'none', fontWeight: 800, p: 0, minWidth: 0 }}
-                              >
-                                Delete Entry
-                              </Button>
-                            </Box>
-                            <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', sm: '1fr 1fr' }, gap: 3 }}>
-                              <TextField
-                                label="Degree / Course"
-                                size="small"
-                                fullWidth
-                                value={edu.degree}
-                                onChange={(e) => {
-                                  const list = [...profileData.education];
-                                  list[index] = { ...list[index], degree: e.target.value };
-                                  setProfileData(prev => ({ ...prev, education: list }));
-                                }}
-                                sx={textFieldStyle}
-                                placeholder="B.S. in Computer Science"
-                              />
-                              <TextField
-                                label="Institution Name"
-                                size="small"
-                                fullWidth
-                                value={edu.institution}
-                                onChange={(e) => {
-                                  const list = [...profileData.education];
-                                  list[index] = { ...list[index], institution: e.target.value };
-                                  setProfileData(prev => ({ ...prev, education: list }));
-                                }}
-                                sx={textFieldStyle}
-                                placeholder="Stanford University"
-                              />
-                              <TextField
-                                label="Location"
-                                size="small"
-                                fullWidth
-                                value={edu.location}
-                                onChange={(e) => {
-                                  const list = [...profileData.education];
-                                  list[index] = { ...list[index], location: e.target.value };
-                                  setProfileData(prev => ({ ...prev, education: list }));
-                                }}
-                                sx={textFieldStyle}
-                                placeholder="Stanford, CA"
-                              />
-                              <TextField
-                                label="Duration"
-                                size="small"
-                                fullWidth
-                                value={edu.duration}
-                                onChange={(e) => {
-                                  const list = [...profileData.education];
-                                  list[index] = { ...list[index], duration: e.target.value };
-                                  setProfileData(prev => ({ ...prev, education: list }));
-                                }}
-                                sx={textFieldStyle}
-                                placeholder="2016 - 2020"
-                              />
-                              <TextField
-                                label="GPA"
-                                size="small"
-                                fullWidth
-                                value={edu.gpa || ''}
-                                onChange={(e) => {
-                                  const list = [...profileData.education];
-                                  list[index] = { ...list[index], gpa: e.target.value };
-                                  setProfileData(prev => ({ ...prev, education: list }));
-                                }}
-                                sx={textFieldStyle}
-                                placeholder="3.8 / 4.0"
-                              />
-                            </Box>
-                          </Box>
-                        ))}
-                      </Stack>
-                    )}
-                  </CardContent>
-                </Card>
-
-                {/* Projects Card */}
-                <Card className="glass-card" style={{ borderRadius: 16 }}>
-                  <CardContent sx={{ p: 4 }}>
-                    <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', mb: 3 }}>
-                      <Typography variant="h6" sx={{ fontWeight: 900, color: '#ffffff' }}>
-                        5. Key Projects
-                      </Typography>
-                      <Button
-                        size="small"
-                        onClick={addProject}
-                        sx={{
-                          color: '#a5b4fc',
-                          fontWeight: 800,
-                          textTransform: 'none',
-                          border: '1px solid rgba(129, 140, 248, 0.2)',
-                          backgroundColor: 'rgba(129, 140, 248, 0.05)',
-                          borderRadius: 2,
-                          px: 2,
-                          '&:hover': {
-                            backgroundColor: 'rgba(129, 140, 248, 0.15)',
-                            borderColor: 'rgba(129, 140, 248, 0.4)'
-                          }
-                        }}
-                      >
-                        + Add Project
-                      </Button>
-                    </Box>
-
-                    {profileData.projects.length === 0 ? (
-                      <Box sx={{ textAlign: 'center', py: 4, background: 'rgba(255,255,255,0.01)', border: '1px dashed rgba(255,255,255,0.05)', borderRadius: 3 }}>
-                        <Typography variant="body2" sx={{ color: 'rgba(255,255,255,0.35)' }}>
-                          No projects added yet. Click "+ Add Project" to highlight your best builds.
-                        </Typography>
-                      </Box>
-                    ) : (
-                      <Stack spacing={3}>
-                        {profileData.projects.map((proj, index) => (
-                          <Box
-                            key={index}
-                            sx={{
-                              p: 3,
-                              background: 'rgba(8, 8, 12, 0.3)',
-                              border: '1px solid rgba(255, 255, 255, 0.04)',
-                              borderRadius: 3,
-                              position: 'relative'
-                            }}
-                          >
-                            <Box sx={{ display: 'flex', justifyContent: 'space-between', mb: 2.5 }}>
-                              <Typography variant="subtitle2" sx={{ color: '#818cf8', fontWeight: 800 }}>
-                                Project Entry #{index + 1}
-                              </Typography>
-                              <Button
-                                size="small"
-                                color="error"
-                                onClick={() => deleteProject(index)}
-                                sx={{ textTransform: 'none', fontWeight: 800, p: 0, minWidth: 0 }}
-                              >
-                                Delete Entry
-                              </Button>
-                            </Box>
-                            <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', sm: '1fr 1fr' }, gap: 3, mb: 3 }}>
-                              <TextField
-                                label="Project Name"
-                                size="small"
-                                fullWidth
-                                value={proj.name}
-                                onChange={(e) => {
-                                  const list = [...profileData.projects];
-                                  list[index] = { ...list[index], name: e.target.value };
-                                  setProfileData(prev => ({ ...prev, projects: list }));
-                                }}
-                                sx={textFieldStyle}
-                                placeholder="E-Commerce API"
-                              />
-                              <TextField
-                                label="Technologies Used"
-                                size="small"
-                                fullWidth
-                                value={proj.tech || ''}
-                                onChange={(e) => {
-                                  const list = [...profileData.projects];
-                                  list[index] = { ...list[index], tech: e.target.value };
-                                  setProfileData(prev => ({ ...prev, projects: list }));
-                                }}
-                                sx={textFieldStyle}
-                                placeholder="Node.js, Express, MongoDB"
-                              />
-                              <TextField
-                                label="Project Link / URL"
-                                size="small"
-                                fullWidth
-                                value={proj.link || ''}
-                                onChange={(e) => {
-                                  const list = [...profileData.projects];
-                                  list[index] = { ...list[index], link: e.target.value };
-                                  setProfileData(prev => ({ ...prev, projects: list }));
-                                }}
-                                sx={textFieldStyle}
-                                placeholder="https://github.com/johndoe/ecommerce-api"
-                              />
-                            </Box>
-                            <TextField
-                              label="Project Description"
-                              multiline
-                              rows={3}
-                              fullWidth
-                              value={proj.description}
-                              onChange={(e) => {
-                                const list = [...profileData.projects];
-                                list[index] = { ...list[index], description: e.target.value };
-                                setProfileData(prev => ({ ...prev, projects: list }));
-                              }}
-                              sx={textFieldStyle}
-                              placeholder="Architected a RESTful API supporting 10k monthly active users. Integrated Stripe payment gateways and implemented automatic inventory caching."
-                            />
-                          </Box>
-                        ))}
-                      </Stack>
-                    )}
-                  </CardContent>
-                </Card>
-
-                {/* Certifications Card */}
-                <Card className="glass-card" style={{ borderRadius: 16 }}>
-                  <CardContent sx={{ p: 4 }}>
-                    <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', mb: 3 }}>
-                      <Typography variant="h6" sx={{ fontWeight: 950, color: '#ffffff' }}>
-                        6. Certifications & Credentials
-                      </Typography>
-                      <Button
-                        size="small"
-                        onClick={addCertification}
-                        sx={{
-                          color: '#a5b4fc',
-                          fontWeight: 800,
-                          textTransform: 'none',
-                          border: '1px solid rgba(129, 140, 248, 0.2)',
-                          backgroundColor: 'rgba(129, 140, 248, 0.05)',
-                          borderRadius: 2,
-                          px: 2,
-                          '&:hover': {
-                            backgroundColor: 'rgba(129, 140, 248, 0.15)',
-                            borderColor: 'rgba(129, 140, 248, 0.4)'
-                          }
-                        }}
-                      >
-                        + Add Certification
-                      </Button>
-                    </Box>
-
-                    {!profileData.certifications || profileData.certifications.length === 0 ? (
-                      <Box sx={{ textAlign: 'center', py: 4, background: 'rgba(255,255,255,0.01)', border: '1px dashed rgba(255,255,255,0.05)', borderRadius: 3 }}>
-                        <Typography variant="body2" sx={{ color: 'rgba(255,255,255,0.35)' }}>
-                          No certifications added yet. Click "+ Add Certification" to highlight your credentials.
-                        </Typography>
-                      </Box>
-                    ) : (
-                      <Stack spacing={3}>
-                        {profileData.certifications.map((cert, index) => (
-                          <Box
-                            key={index}
-                            sx={{
-                              p: 3,
-                              background: 'rgba(8, 8, 12, 0.3)',
-                              border: '1px solid rgba(255, 255, 255, 0.04)',
-                              borderRadius: 3,
-                              position: 'relative'
-                            }}
-                          >
-                            <Box sx={{ display: 'flex', justifyContent: 'space-between', mb: 2.5 }}>
-                              <Typography variant="subtitle2" sx={{ color: '#818cf8', fontWeight: 800 }}>
-                                Certification Entry #{index + 1}
-                              </Typography>
-                              <Button
-                                size="small"
-                                color="error"
-                                onClick={() => deleteCertification(index)}
-                                sx={{ textTransform: 'none', fontWeight: 800, p: 0, minWidth: 0 }}
-                              >
-                                Delete Entry
-                              </Button>
-                            </Box>
-                            <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', sm: '1fr 1fr' }, gap: 3 }}>
-                              <TextField
-                                label="Certification Name"
-                                size="small"
-                                fullWidth
-                                value={cert.name}
-                                onChange={(e) => updateCertification(index, 'name', e.target.value)}
-                                sx={textFieldStyle}
-                                placeholder="AWS Solutions Architect"
-                              />
-                              <TextField
-                                label="Issuing Organization"
-                                size="small"
-                                fullWidth
-                                value={cert.issuer}
-                                onChange={(e) => updateCertification(index, 'issuer', e.target.value)}
-                                sx={textFieldStyle}
-                                placeholder="Amazon Web Services"
-                              />
-                              <TextField
-                                label="Date / Year"
-                                size="small"
-                                fullWidth
-                                value={cert.date}
-                                onChange={(e) => updateCertification(index, 'date', e.target.value)}
-                                sx={textFieldStyle}
-                                placeholder="2023"
-                              />
-                              <TextField
-                                label="Verification Link / ID"
-                                size="small"
-                                fullWidth
-                                value={cert.link || ''}
-                                onChange={(e) => updateCertification(index, 'link', e.target.value)}
-                                sx={textFieldStyle}
-                                placeholder="https://..."
-                              />
-                            </Box>
-                          </Box>
-                        ))}
-                      </Stack>
-                    )}
-                  </CardContent>
-                </Card>
-              </Stack>
             ) : (
               /* PARSER VISUALIZER VIEW */
               <ATSParserSandbox resumeText={resumeText} analysis={analysis} />
@@ -1709,7 +1069,7 @@ export function Dashboard() {
           </Box>
 
           {/* RIGHT PANEL: Analytics Output */}
-          {workspaceTab !== 'templates' && activeNav !== 'settings' && activeNav !== 'parser_visualizer' && (
+          {workspaceTab !== 'templates' && activeNav !== 'parser_visualizer' && (
             <Box className="analytics-panel">
               {analysisMutation.isPending ? (
                 /* LOADING SHIMMER */
@@ -2093,9 +1453,6 @@ export function Dashboard() {
           </Box>
         </DialogContent>
       </Dialog>
-
-      {/* ResumeIQ AI Chatbot Advisor */}
-      <ResumeChatbot resumeText={resumeText} jobDescription={jobDescription} />
 
       {/* Loading Overlay */}
       {isGeneratingFromProfile && (

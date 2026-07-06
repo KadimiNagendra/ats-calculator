@@ -365,14 +365,14 @@ export function parseResumeText(text: string): ParsedResume {
   let currentProj: ProjectItem | null = null;
 
   for (const line of sections.projects) {
-    const isBullet = line.startsWith('-') || line.startsWith('*') || line.startsWith('•') || line.startsWith('◦');
+    const isBullet = line.startsWith('-') || line.startsWith('*') || line.startsWith('•') || line.startsWith('◦') || line.startsWith('▪');
 
     if (isBullet) {
       if (!currentProj) {
         currentProj = { name: 'Project Name', tech: '', description: '' };
         projects.push(currentProj);
       }
-      const bulletText = line.replace(/^[-*•◦]\s*/, '');
+      const bulletText = line.replace(/^[-*•◦▪]\s*/, '');
       currentProj.description += (currentProj.description ? '\n' : '') + cleanMarkdown(bulletText);
     } else {
       // Parsing header: e.g. "ResumeIQ (React, Node) | http://link"
@@ -602,18 +602,18 @@ export function renderTemplateHtml(style: TemplateStyle, data: ParsedResume, tri
   // Microsoft template styles
   else if (style === 'microsoft') {
     templateSpecificCss = `
-      .header { border-bottom: 2px solid #0078d4; padding-bottom: 12px; margin-bottom: 18px; }
-      .header h1 { font-size: 26px; color: #0078d4; font-weight: 700; margin: 0 0 4px 0; letter-spacing: -0.5px; }
-      .contact-grid { display: flex; flex-wrap: wrap; gap: 10px; font-size: 9.5px; color: #555; }
-      .contact-grid a { color: #0078d4; text-decoration: none; }
-      .section-title { font-size: 12px; font-weight: 700; color: #0078d4; margin-top: 18px; margin-bottom: 8px; border-bottom: 1px solid #e0e0e0; padding-bottom: 3px; letter-spacing: 0.3px; }
-      .item-container { margin-bottom: 14px; }
+      .header { border-bottom: 3px solid #0078d4; padding-bottom: 12px; margin-bottom: 18px; }
+      .header h1 { font-size: 26px; color: #0078d4; font-weight: 700; margin: 0 0 4px 0; letter-spacing: -0.5px; text-transform: uppercase; }
+      .contact-grid { display: flex; flex-wrap: wrap; gap: 10px; font-size: 9.5px; color: #444; }
+      .contact-grid a { color: #0078d4; text-decoration: none; font-weight: 600; }
+      .section-title { font-size: 12px; font-weight: 700; color: #0078d4; margin-top: 20px; margin-bottom: 10px; border-left: 3.5px solid #0078d4; padding-left: 8px; letter-spacing: 0.5px; text-transform: uppercase; }
+      .item-container { margin-bottom: 14px; padding-left: 4px; }
       .item-header { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 2px; }
       .company-name { font-weight: 700; font-size: 11px; color: #111; }
-      .position-name { font-weight: 600; font-size: 10px; color: #333; font-style: italic; }
-      .item-meta { font-size: 9.5px; color: #666; font-weight: normal; }
+      .position-name { font-weight: 600; font-size: 10px; color: #0078d4; font-style: italic; }
+      .item-meta { font-size: 9.5px; color: #555; font-weight: normal; }
       .bullet-list { margin: 4px 0 0 16px; padding: 0; }
-      .bullet-list li { font-size: 9.5px; line-height: 1.45; margin-bottom: 4px; color: #2b2b2b; }
+      .bullet-list li { font-size: 9.5px; line-height: 1.5; margin-bottom: 4px; color: #2b2b2b; }
       .skills-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 6px; font-size: 9.5px; line-height: 1.4; }
     `;
 
@@ -1816,8 +1816,12 @@ export function serializeResumeToText(data: ParsedResume): string {
   if (data.projects && data.projects.length > 0) {
     text += `Projects\n`;
     for (const proj of data.projects) {
-      text += `${proj.name} ${proj.tech ? `(${proj.tech})` : ''}${proj.link ? ` - ${proj.link}` : ''}\n`;
-      text += `${proj.description}\n\n`;
+      text += `${proj.name}${proj.tech ? ` (${proj.tech})` : ''}${proj.link ? ` - ${proj.link}` : ''}\n`;
+      const descLines = proj.description.split('\n').map(d => d.trim().replace(/^[-*•◦▪]\s*/, '').trim()).filter(Boolean);
+      for (const line of descLines) {
+        text += `- ${line}\n`;
+      }
+      text += '\n';
     }
   }
 
