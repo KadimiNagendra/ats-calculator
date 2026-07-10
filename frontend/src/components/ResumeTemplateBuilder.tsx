@@ -1374,6 +1374,16 @@ export function ResumeTemplateBuilder({
                           />
                         </Stack>
 
+                        <TextField
+                          label="Technologies Used (Tech Stack)"
+                          variant="outlined"
+                          fullWidth
+                          size="small"
+                          placeholder="React, TypeScript, Go, Docker"
+                          value={exp.tech || ''}
+                          onChange={(e) => handleExperienceChange(idx, 'tech', e.target.value)}
+                        />
+
                         {/* Bullet Highlights */}
                         <Stack spacing={1}>
                           <Typography variant="caption" sx={{ fontWeight: 800, color: 'rgba(255,255,255,0.6)' }}>

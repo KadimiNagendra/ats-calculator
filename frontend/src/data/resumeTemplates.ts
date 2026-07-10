@@ -14,6 +14,7 @@ export interface ExperienceItem {
   location: string;
   duration: string;
   highlights: string[];
+  tech?: string;
 }
 
 export interface EducationItem {
@@ -270,42 +271,52 @@ export function parseResumeText(text: string): ParsedResume {
       }
       currentExp.highlights.push(cleanMarkdown(line.replace(/^[-*•◦▪]\s*/, '')));
     } else {
-      // It's a header line: e.g. "Google - Software Engineer | 2020 - Present" or "Software Engineer, Google (2020 - Present)"
-      const parts = line.split(/[|\-,]/).map(p => p.trim());
-
-      let company = 'Company';
-      let position = 'Software Engineer';
-      let duration = 'Present';
-      let location = '';
-
-      if (parts.length >= 2) {
-        position = parts[0];
-        company = parts[1];
-        if (parts.length >= 3) {
-          duration = parts[2];
-        }
-        if (parts.length >= 4) {
-          location = parts[3];
-        }
-      } else {
-        position = line;
+      // Extract duration dates like (2020 - Present) if matching pattern
+      let duration = '';
+      let remainingLine = line;
+      
+      const dateMatch = line.match(/\(?\b(19|20)\d{2}\b\s*[-–—]\s*(?:\b(19|20)\d{2}\b|Present)\)?/i);
+      if (dateMatch) {
+        duration = dateMatch[0].replace(/[()]/g, '').trim();
+        remainingLine = line.replace(dateMatch[0], '').trim();
       }
 
-      // Extract duration dates like (2020 - Present) if matching pattern
-      const dateMatch = line.match(/\(?\b(19|20)\d{2}\b\s*[-–]\s*(?:\b(19|20)\d{2}\b|Present)\)?/i);
-      if (dateMatch) {
-        duration = dateMatch[0].replace(/[()]/g, '');
-        // Clean duration out of company / position if it is there
-        position = position.replace(dateMatch[0], '').trim();
-        company = company.replace(dateMatch[0], '').trim();
+      // Extract tech stack in parentheses if present
+      let tech = '';
+      const techMatch = remainingLine.match(/\(([^)]+)\)/);
+      if (techMatch) {
+        tech = techMatch[1];
+        remainingLine = remainingLine.replace(techMatch[0], '').trim();
+      }
+      
+      // Clean up brackets, leading/trailing separators
+      remainingLine = remainingLine.replace(/^\s*[|,\-–—]\s*/, '').replace(/\s*[|,\-–—]\s*$/, '').trim();
+      
+      // Split remaining parts by clear separators: space-hyphen-space, comma, or pipe
+      const parts = remainingLine.split(/\s*(?:\|| - | – | — |,)\s*/).map(p => p.trim()).filter(Boolean);
+      
+      let position = 'Software Engineer';
+      let company = 'Company';
+      let location = '';
+
+      if (parts.length >= 3) {
+        position = parts[0];
+        company = parts[1];
+        location = parts.slice(2).join(', ');
+      } else if (parts.length === 2) {
+        position = parts[0];
+        company = parts[1];
+      } else if (parts.length === 1) {
+        position = parts[0];
       }
 
       currentExp = {
         company: cleanMarkdown(company),
         position: cleanMarkdown(position),
         location: cleanMarkdown(location),
-        duration: cleanMarkdown(duration),
-        highlights: []
+        duration: cleanMarkdown(duration) || 'Present',
+        highlights: [],
+        tech: cleanMarkdown(tech) || undefined
       };
       experience.push(currentExp);
     }
@@ -324,37 +335,46 @@ export function parseResumeText(text: string): ParsedResume {
         currentEdu.gpa = gpaMatch[1];
       }
     } else {
-      const parts = line.split(/[|\-,]/).map(p => p.trim());
-      let degree = 'Bachelor of Science';
-      let institution = 'University';
+      let gpa = '';
       let duration = '';
-      let location = '';
-
-      if (parts.length >= 2) {
-        degree = parts[0];
-        institution = parts[1];
-        if (parts.length >= 3) {
-          duration = parts[2];
-        }
-        if (parts.length >= 4) {
-          location = parts[3];
-        }
-      } else {
-        degree = line;
+      let remainingLine = line;
+      
+      const gpaMatch = line.match(/gpa:?\s*([0-9.]+)/i);
+      if (gpaMatch) {
+        gpa = gpaMatch[1];
+        remainingLine = remainingLine.replace(gpaMatch[0], '').trim();
       }
 
-      const dateMatch = line.match(/\(?\b(19|20)\d{2}\b\s*[-–]\s*(?:\b(19|20)\d{2}\b|Present)\)?/i);
+      const dateMatch = remainingLine.match(/\(?\b(19|20)\d{2}\b\s*[-–—]\s*(?:\b(19|20)\d{2}\b|Present)\)?/i);
       if (dateMatch) {
-        duration = dateMatch[0].replace(/[()]/g, '');
-        degree = degree.replace(dateMatch[0], '').trim();
-        institution = institution.replace(dateMatch[0], '').trim();
+        duration = dateMatch[0].replace(/[()]/g, '').trim();
+        remainingLine = remainingLine.replace(dateMatch[0], '').trim();
+      }
+      
+      remainingLine = remainingLine.replace(/^\s*[|,\-–—]\s*/, '').replace(/\s*[|,\-–—]\s*$/, '').trim();
+      
+      const parts = remainingLine.split(/\s*(?:\|| - | – | — |,)\s*/).map(p => p.trim()).filter(Boolean);
+      let degree = 'Degree';
+      let institution = 'University';
+      let location = '';
+
+      if (parts.length >= 3) {
+        degree = parts[0];
+        institution = parts[1];
+        location = parts.slice(2).join(', ');
+      } else if (parts.length === 2) {
+        degree = parts[0];
+        institution = parts[1];
+      } else if (parts.length === 1) {
+        degree = parts[0];
       }
 
       currentEdu = {
         degree: cleanMarkdown(degree),
         institution: cleanMarkdown(institution),
         duration: cleanMarkdown(duration),
-        location: cleanMarkdown(location)
+        location: cleanMarkdown(location),
+        gpa: gpa || undefined
       };
       education.push(currentEdu);
     }
@@ -375,35 +395,26 @@ export function parseResumeText(text: string): ParsedResume {
       const bulletText = line.replace(/^[-*•◦▪]\s*/, '');
       currentProj.description += (currentProj.description ? '\n' : '') + cleanMarkdown(bulletText);
     } else {
-      // Parsing header: e.g. "ResumeIQ (React, Node) | http://link"
-      const parts = line.split(/[|–-]/).map(p => p.trim());
       let name = line;
       let tech = '';
       let link = '';
 
-      // Match tech stack in parenthesis: e.g. "App Name (React, Go)"
       const techMatch = line.match(/\(([^)]+)\)/);
       if (techMatch) {
         tech = techMatch[1];
-        name = line.replace(techMatch[0], '').trim();
+        name = name.replace(techMatch[0], '').trim();
       }
 
-      const urlMatch = line.match(/https?:\/\/\S+/);
+      const urlMatch = name.match(/(?:https?:\/\/)?(?:github\.com|www\.)\S+/i);
       if (urlMatch) {
         link = urlMatch[0];
         name = name.replace(urlMatch[0], '').trim();
       }
 
-      if (parts.length >= 2 && !tech) {
-        name = parts[0];
-        tech = parts[1];
-        if (parts.length >= 3 && !link) {
-          link = parts[2];
-        }
-      }
+      name = name.replace(/^\s*[|,\-–—]\s*/, '').replace(/\s*[|,\-–—]\s*$/, '').trim();
 
       currentProj = {
-        name: cleanMarkdown(name.trim().replace(/^[|–-]\s*/, '')),
+        name: cleanMarkdown(name),
         tech: cleanMarkdown(tech),
         description: '',
         link: cleanMarkdown(link)
@@ -429,30 +440,33 @@ export function parseResumeText(text: string): ParsedResume {
           currentCert.name += ' - ' + bulletText;
         }
       } else {
-        const parts = line.split(/\s*(?:-|–|—|\|)\s*/).map(p => p.trim());
-        let certName = 'Certification';
-        let issuer = '';
-        let date = '';
         let link = '';
+        let date = '';
+        let remainingLine = line;
 
-        const urlMatch = line.match(/https?:\/\/\S+/);
+        const urlMatch = line.match(/(?:https?:\/\/)?(?:[a-zA-Z0-9-]+\.)+[a-zA-Z]{2,}\/\S*/);
         if (urlMatch) {
           link = urlMatch[0];
+          remainingLine = remainingLine.replace(urlMatch[0], '').trim();
         }
 
-        if (parts.length >= 1) certName = parts[0];
-        if (parts.length >= 2) issuer = parts[1];
-        if (parts.length >= 3) date = parts[2];
-        if (parts.length >= 4 && !link) link = parts[3];
-
-        if (link) {
-          certName = certName.replace(link, '').trim();
-          if (issuer) issuer = issuer.replace(link, '').trim();
-          if (date) date = date.replace(link, '').trim();
+        const dateMatch = remainingLine.match(/\b(19|20)\d{2}\b/);
+        if (dateMatch) {
+          date = dateMatch[0];
+          remainingLine = remainingLine.replace(dateMatch[0], '').trim();
         }
 
-        if (date) {
-          date = date.replace(/[()]/g, '').trim();
+        remainingLine = remainingLine.replace(/^\s*[|,\-–—]\s*/, '').replace(/\s*[|,\-–—]\s*$/, '').trim();
+
+        const parts = remainingLine.split(/\s*(?:\|| - | – | — |,)\s*/).map(p => p.trim()).filter(Boolean);
+        let certName = 'Certification';
+        let issuer = '';
+
+        if (parts.length >= 2) {
+          certName = parts[0];
+          issuer = parts[1];
+        } else if (parts.length === 1) {
+          certName = parts[0];
         }
 
         currentCert = {
@@ -534,7 +548,7 @@ export function renderTemplateHtml(style: TemplateStyle, data: ParsedResume, tri
       ${experience.map(exp => `
         <div class="item-container">
           <div class="exp-header">
-            <span>${exp.company}</span>
+            <span>${exp.company}${exp.tech ? ` &nbsp;<span style="font-weight:normal; font-style:italic; font-size: 9px; color:#555;">(${exp.tech})</span>` : ''}</span>
             <span>${exp.location}</span>
           </div>
           <div class="exp-subheader">
@@ -634,7 +648,7 @@ export function renderTemplateHtml(style: TemplateStyle, data: ParsedResume, tri
       ${experience.map(exp => `
         <div class="item-container">
           <div class="item-header">
-            <span class="company-name">${exp.company} &mdash; <span class="position-name">${exp.position}</span></span>
+            <span class="company-name">${exp.company} &mdash; <span class="position-name">${exp.position}</span>${exp.tech ? ` &nbsp;<span style="font-weight:normal; font-style:italic; font-size: 9.5px; color:#555;">(${exp.tech})</span>` : ''}</span>
             <span class="item-meta">${exp.duration} | ${exp.location}</span>
           </div>
           <ul class="bullet-list">
@@ -735,7 +749,7 @@ export function renderTemplateHtml(style: TemplateStyle, data: ParsedResume, tri
       ${experience.map(exp => `
         <div class="item-container">
           <div class="item-title-row">
-            <span>${exp.company}</span>
+            <span>${exp.company}${exp.tech ? ` &nbsp;<span style="font-weight:500; color:#008080; font-size:9px;">[${exp.tech}]</span>` : ''}</span>
             <span style="font-weight:500; color:#64748b;">${exp.location}</span>
           </div>
           <div class="item-subtitle-row">
@@ -837,7 +851,7 @@ export function renderTemplateHtml(style: TemplateStyle, data: ParsedResume, tri
       ${experience.map(exp => `
         <div class="item-container">
           <div class="item-header">
-            <span>${exp.company} &mdash; ${exp.position}</span>
+            <span>${exp.company} &mdash; ${exp.position}${exp.tech ? ` &nbsp;<span style="font-weight:normal; font-size:9px; font-style:italic;">(${exp.tech})</span>` : ''}</span>
             <span>${exp.duration}</span>
           </div>
           <div style="font-size: 8.5px; font-style: italic; color:#555; margin-bottom:2px;">${exp.location}</div>
@@ -930,7 +944,7 @@ export function renderTemplateHtml(style: TemplateStyle, data: ParsedResume, tri
       ${experience.map(exp => `
         <div class="item-container">
           <div class="item-meta-row">
-            <span class="company-text">${exp.company} &mdash; <span class="position-text">${exp.position}</span></span>
+            <span class="company-text">${exp.company} &mdash; <span class="position-text">${exp.position}</span>${exp.tech ? ` &nbsp;<span style="font-weight:normal; font-size:9.5px; color:#86868b;">(${exp.tech})</span>` : ''}</span>
             <span class="date-text">${exp.duration} | ${exp.location}</span>
           </div>
           <ul class="bullet-list">
@@ -1071,7 +1085,7 @@ export function renderTemplateHtml(style: TemplateStyle, data: ParsedResume, tri
                 <span>${exp.company}</span>
                 <span class="item-date">${exp.duration}</span>
               </div>
-              <div class="item-sub">${exp.position} &bull; <span style="font-weight:normal; color:#6b7280; font-size:8.5px;">${exp.location}</span></div>
+              <div class="item-sub">${exp.position} &bull; <span style="font-weight:normal; color:#6b7280; font-size:8.5px;">${exp.location}</span>${exp.tech ? ` &bull; <span style="font-weight:600; color:#4f46e5; font-size:8.5px;">[${exp.tech}]</span>` : ''}</div>
               <ul class="bullet-list">
                 ${exp.highlights.map(h => `<li>${h}</li>`).join('')}
               </ul>
@@ -1129,7 +1143,7 @@ export function renderTemplateHtml(style: TemplateStyle, data: ParsedResume, tri
       ${experience.map(exp => `
         <div class="item-container">
           <div class="item-header">
-            <span>${exp.company}</span>
+            <span>${exp.company}${exp.tech ? ` &nbsp;<span style="font-weight:normal; font-style:italic; font-size:9.5px; color:#e50914;">(${exp.tech})</span>` : ''}</span>
             <span>${exp.location}</span>
           </div>
           <div class="item-sub">
@@ -1226,7 +1240,7 @@ export function renderTemplateHtml(style: TemplateStyle, data: ParsedResume, tri
       ${experience.map(exp => `
         <div class="item-container">
           <div class="item-header">
-            <span>${exp.company}</span>
+            <span>${exp.company}${exp.tech ? ` &nbsp;<span style="font-family:monospace; font-size:8.5px; color:#635bff;">[${exp.tech}]</span>` : ''}</span>
             <span>${exp.location}</span>
           </div>
           <div class="item-sub">
@@ -1322,7 +1336,7 @@ export function renderTemplateHtml(style: TemplateStyle, data: ParsedResume, tri
       ${experience.map(exp => `
         <div class="item-container">
           <div class="item-header">
-            <span>${exp.company}</span>
+            <span>${exp.company}${exp.tech ? ` &nbsp;<span style="font-weight:normal; font-style:italic; font-size:9.5px; color:#a51c30;">(${exp.tech})</span>` : ''}</span>
             <span>${exp.location}</span>
           </div>
           <div class="item-sub">
@@ -1420,7 +1434,7 @@ export function renderTemplateHtml(style: TemplateStyle, data: ParsedResume, tri
       ${experience.map(exp => `
         <div class="item-container">
           <div class="item-header">
-            <span>${exp.company}</span>
+            <span>${exp.company}${exp.tech ? ` &nbsp;<span style="font-weight:normal; font-size:9.5px; color:#ff5a5f;">(${exp.tech})</span>` : ''}</span>
             <span>${exp.location}</span>
           </div>
           <div class="item-sub">
@@ -1516,7 +1530,7 @@ export function renderTemplateHtml(style: TemplateStyle, data: ParsedResume, tri
       ${experience.map(exp => `
         <div class="item-container">
           <div class="item-header">
-            <span>${exp.company}</span>
+            <span>${exp.company}${exp.tech ? ` &nbsp;<span style="font-weight:normal; font-style:italic; font-size:9.5px; color:#cc0000;">(${exp.tech})</span>` : ''}</span>
             <span>${exp.location}</span>
           </div>
           <div class="item-sub">
@@ -1612,7 +1626,7 @@ export function renderTemplateHtml(style: TemplateStyle, data: ParsedResume, tri
       ${experience.map(exp => `
         <div class="item-container">
           <div class="item-header">
-            <span>${exp.company}</span>
+            <span>${exp.company}${exp.tech ? ` &nbsp;<span style="font-weight:normal; font-style:italic; font-size:9.5px; color:#111;">(${exp.tech})</span>` : ''}</span>
             <span>${exp.location}</span>
           </div>
           <div class="item-sub">
@@ -1797,7 +1811,7 @@ export function serializeResumeToText(data: ParsedResume): string {
   if (data.experience && data.experience.length > 0) {
     text += `Experience\n`;
     for (const exp of data.experience) {
-      text += `${exp.position} - ${exp.company} - ${exp.duration} - ${exp.location}\n`;
+      text += `${exp.position} - ${exp.company}${exp.tech ? ` (${exp.tech})` : ''} - ${exp.duration} - ${exp.location}\n`;
       for (const bullet of exp.highlights) {
         text += `- ${bullet}\n`;
       }

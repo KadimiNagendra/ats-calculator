@@ -40,6 +40,61 @@ async def extract_resume(file: UploadFile = File(...)) -> dict[str, str | int]:
     return await extraction_service.extract_text(file)
 
 
+import re
+
+def parse_rewrite_output(text: str) -> tuple[str, list[str]]:
+    # Split the output into rewritten resume and notes
+    markers = [
+        r"(?:^|\n)\s*2\.\s*Short\s+notes",
+        r"(?:^|\n)\s*2\.\s*Notes",
+        r"(?:^|\n)\s*Short\s+notes\s+explaining",
+        r"(?:^|\n)\s*Short\s+notes\s*:",
+        r"(?:^|\n)\s*Improvements\s*:",
+        r"(?:^|\n)\s*Notes\s*:"
+    ]
+    
+    split_index = -1
+    for marker in markers:
+        match = re.search(marker, text, re.IGNORECASE)
+        if match:
+            split_index = match.start()
+            break
+            
+    if split_index != -1:
+        resume_part = text[:split_index].strip()
+        notes_part = text[split_index:].strip()
+        
+        # Clean potential section headers like "1. Rewritten resume text"
+        resume_part = re.sub(r"^\s*1\.\s*Rewritten\s+resume\s+text\s*", "", resume_part, flags=re.IGNORECASE).strip()
+        resume_part = re.sub(r"^\s*1\.\s*Rewritten\s+resume\s*:\s*", "", resume_part, flags=re.IGNORECASE).strip()
+        
+        # Extract lines that look like list items for the notes
+        notes = []
+        for line in notes_part.split("\n"):
+            line_stripped = line.strip()
+            if not line_stripped:
+                continue
+            # Skip lines matching the header
+            if any(re.match(m.replace(r"(?:^|\n)\s*", ""), line_stripped, re.IGNORECASE) for m in markers if not m.startswith(r"(?:^|\n)\s*")):
+                continue
+            if re.match(r"^2\.\s*Short\s+notes", line_stripped, re.IGNORECASE) or re.match(r"^Short\s+notes", line_stripped, re.IGNORECASE):
+                continue
+            
+            # Remove bullet markers like -, *, •, numbers
+            cleaned_line = re.sub(r"^[-*•◦▪\d+\.]\s*", "", line_stripped).strip()
+            if cleaned_line:
+                notes.append(cleaned_line)
+                
+        if not notes:
+            notes = ["AI rewrite preserves facts and targets the supplied job description."]
+            
+        return resume_part, notes
+    else:
+        cleaned_text = re.sub(r"^\s*1\.\s*Rewritten\s+resume\s+text\s*", "", text, flags=re.IGNORECASE).strip()
+        cleaned_text = re.sub(r"^\s*1\.\s*Rewritten\s+resume\s*:\s*", "", cleaned_text, flags=re.IGNORECASE).strip()
+        return cleaned_text, ["AI rewrite preserves facts and targets the supplied job description."]
+
+
 @router.post("/rewrite", response_model=RewriteResponse)
 async def rewrite_resume(payload: RewriteRequest) -> RewriteResponse:
     result = await rewrite_provider.rewrite_resume(
@@ -47,10 +102,11 @@ async def rewrite_resume(payload: RewriteRequest) -> RewriteResponse:
         job_description=payload.job_description,
         candidate_type=payload.candidate_type,
     )
+    rewritten_resume, notes = parse_rewrite_output(result.text)
     return RewriteResponse(
         provider=result.provider,
-        rewritten_resume=result.text,
-        notes=["AI rewrite preserves facts and targets the supplied job description."],
+        rewritten_resume=rewritten_resume,
+        notes=notes,
     )
 
 

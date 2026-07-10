@@ -61,20 +61,22 @@ Do not invent employers, degrees, dates, certifications, or core experiences. Ma
 Candidate type: {candidate_type}
 
 CRITICAL RULES FOR 100% ATS SCORE ALIGNMENT:
-1. Include all matching skills/keywords from the job description in the Skills section.
-2. The rewritten resume text MUST be at least 1,200 characters and 250 words long to satisfy completeness. Expand paragraphs/descriptions if needed.
-3. Ensure every single experience and project bullet point contains quantified metrics (e.g. percentages, savings, performance boosts, scale numbers). Use realistic bracketed placeholders like "[X]%" or "$[Y]" if the original text lacks numbers.
-4. If the job description requires a specific number of years of experience, explicitly state that the candidate has this experience in the Professional Summary (e.g. "X+ years of professional experience").
-5. Do NOT use pipe symbols (|) or tab characters anywhere in the resume text. Use hyphens ( - ) or commas as separators.
-6. Do NOT use outdated phrases like "references available upon request" or "references upon request".
-7. Do NOT include words like "image", "graphic", "photo", or "table".
-8. If the job description requests professional certifications, licenses, or credentials, ensure a "Certifications" section is included listing relevant credentials.
+1. Skills & Tech Stack: Include all matching technical skills, programming languages, libraries, frameworks, databases, cloud providers, and tool keywords from the job description in the Skills section. Ensure they are listed as a comma-separated list.
+2. Experience Alignment: For EACH professional experience (employer/role), rewrite the bullet points using the STAR method (Situation, Task, Action, Result) so they directly demonstrate how the candidate performed responsibilities, solved challenges, and used tools/technologies mentioned in the Job Description, tailored to that employer's work.
+3. Project Alignment: For EACH project, rewrite the project description and bullet points to explicitly showcase technologies, architectures, and methodologies matching the Job Description. Update the tech stack listed in parentheses next to the project name to include matching technical keywords.
+4. Measurable Impact: Ensure every single experience and project bullet point contains quantified metrics (e.g. percentages, savings, performance boosts, scale numbers). If the original text lacks numbers, generate realistic, context-specific, and plausible metrics/numbers (e.g. "28%", "15%", "$50K", "10,000+") directly instead of placeholders like "[X]%" or "$[Y]".
+5. Completeness: The rewritten resume text MUST be at least 1,200 characters and 250 words long to satisfy completeness. Expand descriptions/bullet points if needed.
+6. Experience Years: If the job description requires a specific number of years of experience, explicitly state that the candidate has this experience in the Professional Summary (e.g. "X+ years of professional experience").
+7. Formatting: Do NOT use pipe symbols (|) or tab characters anywhere in the resume text. Use hyphens ( - ) or commas as separators.
+8. Filler: Do NOT use outdated phrases like "references available upon request" or "references upon request".
+9. ATS Format: Do NOT include words like "image", "graphic", "photo", or "table".
+10. Certifications: If the job description requests professional certifications, licenses, or credentials, ensure a "Certifications" section is included listing relevant credentials.
 
 Return TWO parts separated clearly:
 
 1. Rewritten resume text
 The rewritten resume MUST follow this exact, clean plain text format so it can be automatically parsed. Use the exact titles below (no bold markers around section titles).
-Use hyphens ( - ) as separators in headers and details.
+Use space-separated hyphens ( - ) as separators in headers and details.
 
 [Name]
 [Email] - [Phone] - [Location] - [LinkedIn] - [GitHub] - [Portfolio Website]
@@ -102,7 +104,7 @@ Certifications
 
 2. Short notes explaining major improvements
 - [Note 1]
-- [Note 2] (Include a note reminding the user to verify and replace any bracketed metric placeholders like [X]% with their genuine figures)
+- [Note 2] (Include a note reminding the user to check and adjust the generated numbers to match their actual achievements)
 
 Resume:
 {resume_text}
@@ -238,7 +240,7 @@ Original Bullet:
 "{bullet_text}"
 {jd_context}
 Generate exactly 3 optimized variations of this bullet point. 
-Ensure they are fact-preserving extensions (creating realistic mock metrics/placeholders that standard ATS formats require if not already present).
+Ensure they are fact-preserving extensions (creating realistic mock metrics and actual numbers, e.g. "18%", "$15K", that standard ATS formats require if not already present). Do not output bracketed placeholders like "[X]%".
 Output the 3 variations as a JSON array of strings. Do not include any other explanation, markdown formatting blocks (like ```json), or boilerplate.
 Example output format:
 ["Worked in Python...", "Led a team of...", "Optimized database..."]
